@@ -33,3 +33,29 @@ These win over PROJECT.md where they differ.
 **8. A line with the wrong number of columns is removed first, before the rules in amendment 5.** Its values can't be matched to columns, so no other rule can be checked. The real files have 0 such lines. Amendment 5 doesn't mention this case, and section 8 of PROJECT.md needs it.
 
 **9. A project virtual environment, not the shared conda one.** Pinned versions can't then clash with other packages. `requirements.txt` holds the exact versions that were installed.
+
+## Decisions while building (checkpoints 2 to 5)
+
+**10. Python's csv module reads the files, DuckDB does the rest.** It takes about 7 seconds for 1,480,409 rows and gives every row its spreadsheet row number, even after a broken line. Turned down: DuckDB's own reader, whose row numbers go wrong after a line it rejects.
+
+**11. An unclosed quote stops the run.** Skipping it would silently swallow every row up to the next quote. The message names the file and line.
+
+**12. Ages are worked out by comparing month and day, not with DuckDB's date_sub.** date_sub says that someone born on 29 February turns 18 on 28 February. We count from 1 March.
+
+**13. Kept rows are counted in the finished clean store.** Rows read = rows kept + rows removed then also proves that nothing was lost while writing the store.
+
+**14. All insulins are stored as "insulin".** Researchers ask about insulin users, and the data has two products. Turned down: one name per type, which would need a question with several drugs.
+
+**15. Only gender is kept from patients.csv.** No question uses race, ethnicity or place, and each one makes a person easier to find.
+
+**16. One refusal message for every reason.** PROJECT.md's demo table has a separate message for similar questions. A separate message would tell an attacker that the group has 10 or more patients and is close to an earlier one.
+
+**17. The steps shown follow the same rule as the questions.** Each step is a group that has been counted. One function decides both, and it treats "all patients" as already counted.
+
+**18. The question history belongs to the API, in memory.** `ask.py` is for the data owner, who has the raw files anyway. The README says what this misses.
+
+**19. The secret key is ours to lose.** Without the key the same patients get new IDs in the next run. If it leaks, anyone who also has the raw patient IDs can match them to the made-up ones.
+
+**20. One plain web page was added.** PROJECT.md section 12 left it out. The project owner asked what to show at the end, and the page makes the demo easier to follow. It is one HTML file with no framework, and it shows only what the API already returns.
+
+**21. The API reads the store and the report together when it starts.** Windows lets an open DuckDB file be deleted, so a new run can't be blocked while the API runs. Reading both at once stops a new report from appearing next to an old store.
