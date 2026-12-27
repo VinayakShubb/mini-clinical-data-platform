@@ -46,7 +46,7 @@ The five headings and their points come from the brief. The brief doesn't say ho
 | [x] | One command runs everything, with the data folder as an option | `run.py --data`, about 30 seconds |
 | [x] | It runs on another folder with the same layout and different patients | `demo_bad_inputs.py` runs it on 160 copied patients. `test_random_data.py` runs it on 30 random folders |
 | [ ] | No patient IDs, answers or paths in the code | Checked before submitting, on the final commit |
-| [x] | A fresh copy works by following the README only | Clean clone, new environment and new key on 27 December, before `attack.py` was added: same answer, demo and tests pass. Repeat on the final commit |
+| [x] | A fresh copy works by following the README only | Clean clone, new environment and new key on 27 December, with `attack.py`: same answer, demo, attacks and tests pass. Repeat on the final commit |
 | [ ] | Small files, plain names, no dead code | For the strict review |
 | [x] | Every data rule has a test, and each test was seen to fail when its rule was broken | `tests/break_rules.py`: 58 of 58 broken rules noticed |
 | [x] | A missing file or column gives a clear message | `test_a_missing_file_is_named`, `test_a_missing_column_is_named` |
