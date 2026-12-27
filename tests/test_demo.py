@@ -43,3 +43,20 @@ def test_the_demo_never_shows_a_group_of_1_to_9_patients(data_folder, tmp_path, 
     printed = capsys.readouterr().out
     assert "Copied 10 metformin patients and hidden others" in printed
     assert "Answer on the clean copy: fewer than 10. Answer on the copy with bad rows: fewer than 10." in printed
+
+
+def test_the_demo_works_on_a_folder_that_already_holds_bad_rows(data_folder, tmp_path, monkeypatch):
+    names = [f"patient {number}" for number in range(40)]
+    folder = data_folder(
+        patients=[patient(name, BIRTHDATE="1991-01-01" if number < 2 else "1960-01-01") for number, name in enumerate(names)],
+        conditions=[diabetes(names[0], START=""), *(diabetes(f" {name} ") for name in names)],
+        medications=[metformin("nobody"), metformin(""), metformin(names[0], CODE=""), *(metformin(name) for name in names[:30])],
+        observations=[hba1c(names[0], UNITS="mg"), hba1c(names[0], TYPE="text"), *(hba1c(name) for name in names[:20])],
+    )
+    for file in ("patients", "conditions", "medications", "observations"):
+        with open(folder / f"{file}.csv", "a", encoding="utf-8") as target:
+            target.write("too short\n\n")
+    monkeypatch.setattr(sys, "argv", ["demo_bad_inputs.py", "--data", str(folder), "--output", str(tmp_path / "output")])
+    demo_bad_inputs.main()
+    results = json.loads((tmp_path / "output" / "bad_inputs.json").read_text(encoding="utf-8"))
+    assert results["answer_clean_copy"] == results["answer_bad_copy"] == 20

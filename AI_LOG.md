@@ -108,3 +108,4 @@ Numbers 2 to 5 were found by reading the code again, before the first commit. Te
 6. The one page said that the project owner had set the privacy limits. The brief and the AI-written plan did.
 7. The README didn't explain the cleaning rules with their row counts, which the brief asks for.
 8. A new test passed even without the check it was written for. `tests/break_rules.py` found that.
+9. On a folder that already held bad rows, `demo_bad_inputs.py` copied one of them as its example and reported "MISSED", although the rows were removed for another reason. Found by planting 437 bad rows in a folder of other patients. The pipeline counted every kind exactly, and the answer didn't change.

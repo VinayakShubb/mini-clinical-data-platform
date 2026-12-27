@@ -76,7 +76,7 @@ The given data breaks few rules, so it can't show that they work. `demo_bad_inpu
 |---|---|
 | `check_answer.py --data "..."` | answers the question again with plain Python only |
 | `run.py --data "..." --no-date-shift` | keeps real dates, to show the answer doesn't change |
-| `demo_bad_inputs.py --data "..."` | adds bad rows to a copy of some patients and shows what happens |
+| `demo_bad_inputs.py --data "..."` | adds bad rows to a copy of some patients and shows what happens. Needs 10 patients on metformin |
 | `attack.py` | attacks our own counts 1,200 times and compares three defences, about 30 seconds |
 | `ask.py questions\metformin_hba1c.json` | asks one question from a file |
 | `api.py` | starts the API and the page at http://127.0.0.1:8000 |

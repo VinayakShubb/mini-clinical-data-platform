@@ -28,23 +28,31 @@ def read_rows(path):
         yield from csv.reader(file)
 
 
+def read_whole_rows(path):
+    """The header and the rows with the right number of columns, without spaces around values, as the pipeline reads them."""
+    rows = read_rows(path)
+    header = next(rows)
+    yield header
+    yield from ([value.strip() for value in row] for row in rows if len(row) == len(header))
+
+
 def choose_patients(data_folder):
     """The first metformin patients in the data and the first others, so no ID is written in the code."""
-    rows = read_rows(data_folder / "medications.csv")
+    rows = read_whole_rows(data_folder / "patients.csv")
+    id_column = next(rows).index("Id")
+    known = dict.fromkeys(row[id_column] for row in rows if row[id_column])
+    rows = read_whole_rows(data_folder / "medications.csv")
     header = next(rows)
     patient, drug = header.index("PATIENT"), header.index("DESCRIPTION")
-    all_on_metformin = dict.fromkeys(row[patient] for row in rows if "metformin" in row[drug].lower())
-    on_metformin = list(all_on_metformin)[:METFORMIN_PATIENTS]
-    rows = read_rows(data_folder / "patients.csv")
-    id_column = next(rows).index("Id")
-    others = [row[id_column] for row in rows if row[id_column] not in all_on_metformin][:OTHER_PATIENTS]
-    return on_metformin, others
+    all_on_metformin = dict.fromkeys(row[patient] for row in rows if "metformin" in row[drug].lower() and row[patient] in known)
+    others = [patient_id for patient_id in known if patient_id not in all_on_metformin]
+    return list(all_on_metformin)[:METFORMIN_PATIENTS], others[:OTHER_PATIENTS]
 
 
 def copy_patients(data_folder, chosen, target_folders):
     """Copy every row of each chosen patient, so that no copied record points to a missing patient."""
     for file in FILES:
-        rows = read_rows(data_folder / f"{file}.csv")
+        rows = read_whole_rows(data_folder / f"{file}.csv")
         header = next(rows)
         patient = header.index("Id" if file == "patients" else "PATIENT")
         kept = [header, *(row for row in rows if row[patient] in chosen)]
@@ -65,9 +73,10 @@ def example_row(folder, file, column, text):
 
 def bad_inputs(folder, patient_ids):
     """What is wrong, the file, the bad rows, and the reason they should be removed for."""
-    hba1c = example_row(folder, "observations", "CODE", "4548-4")
-    metformin = example_row(folder, "medications", "DESCRIPTION", "metformin")
-    diabetes = example_row(folder, "conditions", "CODE", "44054006")
+    # The folder can hold bad rows already. So every other field that a rule looks at gets a good value here.
+    hba1c = {**example_row(folder, "observations", "CODE", "4548-4"), "UNITS": "%", "TYPE": "numeric"}
+    metformin = {**example_row(folder, "medications", "DESCRIPTION", "metformin"), "CODE": "any code"}
+    diabetes = {**example_row(folder, "conditions", "CODE", "44054006"), "START": "2010-01-01"}
     late = "2020-01-01T00:00:00Z"
 
     def for_every_patient(row, **changes):

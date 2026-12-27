@@ -87,6 +87,7 @@ BREAKS = [
     ("rare test in an earlier question", "pipeline/understand.py", "if any((kind, earlier[kind]) not in names", "if any(False", "understand"),
     ("the earlier limit kept for another test", "pipeline/understand.py", 'if changes and "lab" in chosen:', "if False:", "understand"),
     ("small group shown by the demo", "demo_bad_inputs.py", "if len(on_metformin) < SMALLEST_GROUP:", "if False:", "demo"),
+    ("the demo trusts a bad example row", "demo_bad_inputs.py", ', "UNITS": "%", "TYPE": "numeric"}', "}", "demo"),
     ("blank field skipped", "pipeline/query.py", "strip_whitespace=True, min_length=1", "strip_whitespace=True", "api"),
     ("patient_id field accepted", "pipeline/query.py", 'extra="forbid"', 'extra="ignore"', "query"),
 ]
