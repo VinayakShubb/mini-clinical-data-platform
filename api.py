@@ -49,8 +49,11 @@ app = FastAPI(title="Mini Clinical Data Platform", lifespan=open_store_while_run
 @app.exception_handler(RequestValidationError)
 def explain_rejection(request, error):
     """Say what is wrong without repeating what was typed, which could be a name or an ID."""
-    problems = [{"field": ".".join(str(part) for part in problem["loc"][1:]), "problem": problem["msg"].removeprefix("Value error, ")}
-                for problem in error.errors()]
+    problems = [
+        {"field": ".".join(str(part) for part in problem["loc"][1:]),
+         "problem": problem["msg"].removeprefix("Value error, ")}
+        for problem in error.errors()
+    ]
     return JSONResponse(status_code=422, content={"message": "Rejected", "problems": problems})
 
 

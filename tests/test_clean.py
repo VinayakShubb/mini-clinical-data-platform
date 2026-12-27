@@ -190,7 +190,7 @@ def test_the_first_broken_rule_is_the_reason(clean):
     ]
 
 
-def test_every_removed_row_is_logged_once_with_its_row_number(clean, data_folder):
+def test_every_removed_row_is_logged_once_with_its_row_number(clean):
     staging = clean(patients=[patient("a"), patient("a")], conditions=[diabetes("a"), diabetes("nobody", START="bad")])
     assert staging.execute("SELECT * FROM removed_rows ORDER BY ALL").fetchall() == [
         ("conditions", 3, "unknown patient"),

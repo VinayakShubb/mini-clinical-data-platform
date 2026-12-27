@@ -59,11 +59,8 @@ def count_rows(staging, store_path):
 
 def count_rules(staging):
     """Rows touched by every rule, including the rules that touched none."""
-    counts = dict()
-    for file, reason, rows in staging.execute(
-        "SELECT file, reason, count(*) FROM removed_rows GROUP BY ALL"
-    ).fetchall():
-        counts[file, reason] = rows
+    removed = staging.execute("SELECT file, reason, count(*) FROM removed_rows GROUP BY ALL").fetchall()
+    counts = {(file, reason): rows for file, reason, rows in removed}
     rules = [
         {"file": file, "action": "removed", "rule": reason, "rows": counts.get((file, reason), 0)}
         for file, reasons in REMOVAL_REASONS.items()
