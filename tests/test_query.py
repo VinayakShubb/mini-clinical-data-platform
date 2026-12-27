@@ -51,6 +51,11 @@ def test_a_question_too_close_to_an_earlier_one_is_refused(ask):
     assert question(drug="metformin", min_age_at_first_drug=19) == {"count": None, "message": REFUSAL, "steps": []}
 
 
+def test_a_group_of_almost_everyone_is_refused(ask):
+    question = ask(patients=[patient(name) for name in names(30)], conditions=[diabetes(n) for n in names(27)])
+    assert question(diagnosis="44054006")["count"] is None
+
+
 def test_the_same_question_can_be_asked_again(ask):
     question = ask(patients=[patient(name) for name in names(30)], conditions=[diabetes(n) for n in names(12)])
     assert question(diagnosis="44054006") == question(diagnosis="44054006")

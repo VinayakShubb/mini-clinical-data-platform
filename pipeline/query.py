@@ -45,12 +45,16 @@ def patients_with(store, sql, values=()):
     return frozenset(row[0] for row in store.execute(sql, list(values)).fetchall())
 
 
+def everyone(store):
+    return patients_with(store, "SELECT patient FROM patients")
+
+
 def groups_after_each_condition(store, question):
     """The patients left after each condition, in order. Each group sits inside the one before it."""
     drug = question.drug.strip().lower() if question.drug else None
     conditions = []
     if question.diagnosis:
-        conditions.append((f"diagnosis {question.diagnosis}", patients_with(
+        conditions.append((f"diagnosis {with_name(store, question.diagnosis)}", patients_with(
             store, "SELECT patient FROM conditions WHERE code = ?", [question.diagnosis])))
     if drug:
         conditions.append((f"started {drug}", patients_with(
@@ -65,18 +69,24 @@ def groups_after_each_condition(store, question):
         conditions.append((f"gender {question.gender}", patients_with(
             store, "SELECT patient FROM patients WHERE gender = ?", [question.gender])))
     if question.lab:
-        conditions.append((describe_lab(question, drug), patients_with_lab(store, question, drug)))
+        conditions.append((describe_lab(store, question, drug), patients_with_lab(store, question, drug)))
 
     groups = []
-    group = patients_with(store, "SELECT patient FROM patients")
+    group = everyone(store)
     for description, matching_patients in conditions:
         group = group & matching_patients
         groups.append((description, group))
     return groups
 
 
-def describe_lab(question, drug):
-    description = f"lab {question.lab}"
+def with_name(store, code):
+    """The code with its name, when enough patients share it to be on the list of names."""
+    names = store.execute("SELECT name FROM names WHERE code = ?", [code]).fetchall()
+    return f"{names[0][0]} ({code})" if names else code
+
+
+def describe_lab(store, question, drug):
+    description = f"lab {with_name(store, question.lab)}"
     if question.lab_above is not None:
         description += f" above {question.lab_above}"
     if question.lab_below is not None:
@@ -112,6 +122,8 @@ def is_safe_to_show(group, groups_shown):
 
 def answer(store, question, groups_shown):
     """Return the count and the working, or a refusal. Adds every group it shows to groups_shown."""
+    # The report shows how many patients there are, so a group can be subtracted from everyone too.
+    groups_shown.add(everyone(store))
     groups = groups_after_each_condition(store, question)
     if not is_safe_to_show(groups[-1][1], groups_shown):
         return {"count": None, "message": REFUSAL, "steps": []}

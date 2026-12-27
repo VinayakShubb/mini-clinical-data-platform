@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Clinical Data Platform</title>
+<style>
+  :root { --ink: #16302b; --soft: #5b6f6a; --line: #d5dedb; --paper: #f6f8f7; --card: #fff; --teal: #0d6e5f; --rust: #a3401c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 72px; }
+  h1 { font-size: 1.1rem; margin: 0; }
+  h2 { font: 600 1.45rem/1.25 Georgia, serif; margin: 0 0 4px; }
+  p { margin: 0 0 16px; max-width: 68ch; }
+  .soft { color: var(--soft); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 24px; margin-top: 20px; }
+  .answer { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: 32px; }
+  .number { font: 600 5.5rem/1 Georgia, serif; color: var(--teal); }
+  .checks { list-style: none; padding: 0; margin: 12px 0 0; }
+  .step { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-bottom: 12px; }
+  .bar { grid-column: 1 / -1; height: 8px; background: var(--paper); border-radius: 4px; overflow: hidden; }
+  .bar div { height: 100%; background: var(--teal); }
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; align-items: end; }
+  label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
+  label.tick { display: flex; align-items: center; min-height: 42px; }
+  select, input:not([type=checkbox]) { font: inherit; font-weight: 400; width: 100%; height: 42px; padding: 0 10px; color: inherit; background: #fff; border: 1px solid #9fb0ab; border-radius: 4px; }
+  button { font: inherit; font-weight: 600; height: 42px; padding: 0 20px; border: 0; border-radius: 4px; background: var(--teal); color: #fff; cursor: pointer; }
+  button:hover { background: #09574b; }
+  :focus-visible { outline: 3px solid #e0a526; outline-offset: 2px; }
+  #reply { margin-top: 20px; min-height: 1.5em; }
+  #reply .count { font: 600 2.6rem/1.1 Georgia, serif; color: var(--teal); }
+  .refused { border-left: 4px solid var(--rust); padding: 8px 14px; color: var(--rust); font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .94rem; }
+  th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  h3 { font-size: 1rem; margin: 24px 0 4px; }
+  @media (max-width: 700px) { .answer { grid-template-columns: 1fr; } .number { font-size: 4.2rem; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mini Clinical Data Platform</h1>
+  <p class="soft">Counts of patients only. No page or address here shows a patient.</p>
+
+  <section class="answer">
+    <div>
+      <div class="number" id="number">…</div>
+      <div>patients</div>
+      <ul class="checks soft" id="checks"></ul>
+    </div>
+    <div>
+      <h2>Adults with type 2 diabetes who had an HbA1c above 5.7% after starting metformin</h2>
+      <p class="soft">Patients left after each condition</p>
+      <div id="steps"></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Ask a question</h2>
+    <p class="soft">Every field narrows the group. Leave out what you don't need.</p>
+    <form id="form">
+      <label>Diagnosis <select name="diagnosis"><option value="">Any</option></select></label>
+      <label>Drug <select name="drug"><option value="">Any</option></select></label>
+      <label>Youngest age at first dose <input name="min_age_at_first_drug" type="number" min="0" max="90" step="1"></label>
+      <label>Gender <select name="gender"><option value="">Any</option><option value="F">Female</option><option value="M">Male</option></select></label>
+      <label>Lab test <select name="lab"><option value="">None</option></select></label>
+      <label>Result above <input name="lab_above" type="number" step="any"></label>
+      <label>Result below <input name="lab_below" type="number" step="any"></label>
+      <label class="tick"><input name="lab_after_first_drug" type="checkbox"> Test after the first dose</label>
+      <button>Count patients</button>
+    </form>
+    <div id="reply" aria-live="polite"></div>
+  </section>
+
+  <section>
+    <h2>What was cleaned</h2>
+    <div class="scroll" id="files"></div>
+    <h3>Rules that touched rows</h3>
+    <div class="scroll" id="rules"></div>
+    <p class="soft" id="untouched"></p>
+  </section>
+
+  <section>
+    <h2>Bad inputs we tried</h2>
+    <p class="soft" id="copies">Run demo_bad_inputs.py to fill this in.</p>
+    <div class="scroll" id="bad"></div>
+  </section>
+</main>
+
+<script>
+const place = id => document.getElementById(id);
+
+// textContent is used throughout, so no text from the data can run as code.
+function element(tag, text, className) {
+  const made = document.createElement(tag);
+  if (text !== undefined) made.textContent = typeof text === "number" ? text.toLocaleString("en-US") : text;
+  if (className) made.className = className;
+  return made;
+}
+
+function table(headings, rows) {
+  const made = element("table");
+  for (const [cells, tag] of [[headings, "th"], ...rows.map(row => [row, "td"])]) {
+    const line = made.appendChild(element("tr"));
+    cells.forEach((cell, column) => {
+      const isAmount = rows.length && typeof rows[0][column] === "number";
+      line.appendChild(element(tag, cell, isAmount ? "amount" : ""));
+    });
+  }
+  return made;
+}
+
+function showSteps(target, steps) {
+  const largest = Math.max(...steps.map(step => Number(step.patients) || 0));
+  target.replaceChildren(...steps.map(step => {
+    const line = element("div", undefined, "step");
+    line.append(element("span", step.condition), element("strong", step.patients));
+    const bar = line.appendChild(element("div", undefined, "bar")).appendChild(element("div"));
+    bar.style.width = `${100 * (Number(step.patients) || 0) / largest}%`;
+    return line;
+  }));
+}
+
+function showReply(reply) {
+  if (reply.count == null) {
+    const problems = (reply.problems || []).map(problem => `${problem.field} ${problem.problem}`.trim());
+    place("reply").replaceChildren(element("div", [reply.message, ...problems].join(". "), "refused"));
+    return;
+  }
+  const steps = element("div");
+  showSteps(steps, reply.steps);
+  const count = element("div", reply.count, "count");
+  count.append(" patients");
+  place("reply").replaceChildren(count, steps);
+}
+
+async function ask(event) {
+  event.preventDefault();
+  const question = {};
+  for (const [name, value] of new FormData(event.target)) {
+    if (value === "") continue;
+    const field = event.target.elements[name];
+    question[name] = field.type === "checkbox" ? true : field.type === "number" ? Number(value) : value;
+  }
+  const response = await fetch("/count", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(question),
+  });
+  showReply(await response.json());
+}
+
+async function fillChoices() {
+  const names = await (await fetch("/names")).json();
+  for (const { kind, code, name } of names) {
+    const option = element("option", kind === "drug" ? name : `${name} (${code})`);
+    option.value = code;
+    place("form").elements[kind].appendChild(option);
+  }
+}
+
+async function showResults() {
+  const results = await (await fetch("/results")).json();
+  place("number").textContent = results.answer.count ?? "Refused";
+  showSteps(place("steps"), results.answer.steps);
+  place("checks").append(
+    element("li", results.second_method_agrees ? "✓ A second, separate method gives the same number" : "✗ The second method gives another number"),
+    element("li", results.dates_shifted ? "✓ Every patient's dates are shifted" : "Dates are not shifted in this run"));
+
+  place("files").append(table(["File", "Rows read", "Rows kept", "Rows removed"],
+    results.files.map(file => [file.file, file.read, file.kept, file.removed])));
+  const touched = results.rules.filter(rule => rule.rows !== 0);
+  place("rules").append(table(["File", "What happened", "Rule", "Rows"],
+    touched.map(rule => [rule.file, rule.action, rule.rule, rule.rows])));
+  place("untouched").textContent = `${results.rules.length - touched.length} more checks ran and found nothing.`;
+
+  if (results.bad_inputs) {
+    const { outcomes, answer_clean_copy, answer_bad_copy } = results.bad_inputs;
+    place("copies").textContent = `Tried on a copy of some patients. Answer without the bad rows: ${answer_clean_copy}. With them: ${answer_bad_copy}.`;
+    place("bad").append(table(["Bad input", "Response", "Caught"],
+      outcomes.map(outcome => [outcome.input, outcome.response, outcome.caught ? "✓" : "✗"])));
+  }
+}
+
+place("form").addEventListener("submit", ask);
+fillChoices();
+showResults();
+</script>
+</body>
+</html>

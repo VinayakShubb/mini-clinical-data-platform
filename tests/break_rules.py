@@ -66,6 +66,7 @@ BREAKS = [
     ("groups of 9 shown", "pipeline/query.py", "if len(group) < SMALLEST_GROUP", "if len(group) < SMALLEST_GROUP - 1", "query"),
     ("groups of 10 refused", "pipeline/query.py", "if len(group) < SMALLEST_GROUP", "if len(group) <= SMALLEST_GROUP", "query"),
     ("similar question allowed", "pipeline/query.py", "len(group ^ shown) >= SMALLEST_GROUP", "True", "query"),
+    ("almost everyone counted", "pipeline/query.py", "groups_shown.add(everyone(store))", "pass", "query"),
     ("patient_id field accepted", "pipeline/query.py", 'extra="forbid"', 'extra="ignore"', "query"),
 ]
 
