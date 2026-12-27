@@ -149,6 +149,11 @@ def test_the_raw_rows_are_deleted_even_after_an_error(data_folder, tmp_path, mon
     assert list(temporary.iterdir()) == []
 
 
+def test_a_folder_name_with_an_apostrophe_works(data_folder, tmp_path):
+    build_store(data_folder(patients=[patient("a")]), tmp_path / "it's the output")
+    assert (tmp_path / "it's the output" / STORE_NAME).is_file()
+
+
 def test_the_run_stops_when_rows_go_missing():
     total = {"file": "patients", "read": 10, "kept": 8, "removed": 1}
     rule = {"file": "patients", "action": "removed", "rule": "repeated row", "rows": 1}

@@ -41,7 +41,7 @@ def write_clean_store(staging, store_path, key, shift_dates):
         shift = days_to_shift(key, patient_id) if shift_dates else 0
         staging.execute("INSERT INTO new_ids VALUES (?, ?, ?)", [patient_id, made_up_id(key, patient_id), shift])
     create_age_rule(staging)
-    staging.execute(f"ATTACH '{store_path.as_posix()}' AS clean")
+    staging.execute("ATTACH ? AS clean", [str(store_path)])
     copy_patients(staging)
     copy_conditions(staging)
     copy_medications(staging)

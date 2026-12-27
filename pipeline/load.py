@@ -56,4 +56,6 @@ def number_rows(path, needed_columns, numbered_path):
                     broken_rows.append(file_row)
         except csv.Error as error:
             sys.exit(f"{path.name} can't be read near line {reader.line_num}: {error}. Check the quotes on that line.")
+        except UnicodeDecodeError:
+            sys.exit(f"{path.name} is not saved as UTF-8 text. Save it again as UTF-8.")
     return broken_rows

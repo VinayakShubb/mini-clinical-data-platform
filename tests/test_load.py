@@ -84,6 +84,14 @@ def test_an_unclosed_quote_stops_the_run_and_does_not_swallow_rows(staging, data
         load_files(staging, folder, tmp_path)
 
 
+def test_a_file_that_is_not_utf8_is_reported(staging, data_folder, tmp_path):
+    folder = data_folder()
+    with open(folder / "patients.csv", "ab") as target:
+        target.write("Peña".encode("cp1252"))
+    with pytest.raises(SystemExit, match="patients.csv is not saved as UTF-8"):
+        load_files(staging, folder, tmp_path)
+
+
 def test_no_copy_of_the_raw_data_is_left_behind(staging, data_folder, tmp_path):
     working_folder = tmp_path / "working"
     working_folder.mkdir()

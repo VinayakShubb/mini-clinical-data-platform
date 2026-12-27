@@ -26,12 +26,21 @@ one_at_a_time = Lock()
 
 @asynccontextmanager
 async def open_store_while_running(app):
+    """Read the store and the report together, so that a new run can't mix with an old store."""
     with open_store(OUTPUT / STORE_NAME) as store:
         app.state.store = store
+        app.state.results = read_results()
         app.state.groups_shown = set()
         # The page shows the research answer, so its groups count as already shown.
         answer(store, Question.model_validate_json(RESEARCH_QUESTION.read_text(encoding="utf-8")), app.state.groups_shown)
         yield
+
+
+def read_results():
+    results = json.loads((OUTPUT / "results.json").read_text(encoding="utf-8"))
+    bad_inputs = OUTPUT / "bad_inputs.json"
+    results["bad_inputs"] = json.loads(bad_inputs.read_text(encoding="utf-8")) if bad_inputs.is_file() else None
+    return results
 
 
 app = FastAPI(title="Mini Clinical Data Platform", lifespan=open_store_while_running)
@@ -62,11 +71,8 @@ def names():
 
 @app.get("/results")
 def results():
-    """The research answer, the cleaning report and the bad input tests, as last run."""
-    shown = json.loads((OUTPUT / "results.json").read_text(encoding="utf-8"))
-    bad_inputs = OUTPUT / "bad_inputs.json"
-    shown["bad_inputs"] = json.loads(bad_inputs.read_text(encoding="utf-8")) if bad_inputs.is_file() else None
-    return shown
+    """The research answer, the cleaning report and the bad input tests."""
+    return app.state.results
 
 
 @app.get("/", include_in_schema=False)

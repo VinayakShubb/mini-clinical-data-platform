@@ -44,7 +44,7 @@ CHANGES = [
 
 def count_rows(staging, store_path):
     """Rows read, kept and removed per file. Kept rows are counted in the finished clean store."""
-    staging.execute(f"ATTACH '{store_path.as_posix()}' AS finished (READ_ONLY)")
+    staging.execute("ATTACH ? AS finished (READ_ONLY)", [str(store_path)])
     totals = []
     for file in REMOVAL_REASONS:
         read, kept, removed = staging.execute(f"""
@@ -91,7 +91,7 @@ def write_row_files(staging, output_folder):
         "drug_names.csv": "SELECT drug_name, array_to_string(ingredients, ' + ') AS ingredients FROM drug_names "
         "ORDER BY lower(drug_name), drug_name",
     }.items():
-        staging.execute(f"COPY ({sql}) TO '{(output_folder / file_name).as_posix()}' (HEADER)")
+        staging.execute(f"COPY ({sql}) TO ? (HEADER)", [str(output_folder / file_name)])
 
 
 def answer_as_text(result):

@@ -27,7 +27,7 @@ STORE_NAME = "clean.duckdb"
 def build_store(data_folder, output_folder, shift_dates=True):
     """Run the pipeline on one folder. Return the row totals and what each rule did."""
     output_folder.mkdir(parents=True, exist_ok=True)
-    remove_old_store(output_folder / STORE_NAME)
+    (output_folder / STORE_NAME).unlink(missing_ok=True)
     key = read_or_create_key(PROJECT / "secret")
     # The raw rows live only in this temporary folder, which is deleted even after an error.
     with tempfile.TemporaryDirectory() as temporary_folder:
@@ -44,13 +44,6 @@ def build_store(data_folder, output_folder, shift_dates=True):
             write_row_files(staging, output_folder)
         shutil.move(new_store, output_folder / STORE_NAME)
     return totals, rules
-
-
-def remove_old_store(store_path):
-    try:
-        store_path.unlink(missing_ok=True)
-    except PermissionError:
-        sys.exit(f"{store_path} is in use. Stop the API, then run this again.")
 
 
 def answer_research_question(store_path):

@@ -20,10 +20,13 @@ def main():
     arguments = parser.parse_args()
     if not arguments.store.is_file():
         sys.exit(f"There is no clean store at {arguments.store}. Run run.py first.")
+    if not arguments.question.is_file():
+        sys.exit(f"There is no question file at {arguments.question}.")
     try:
         question = Question.model_validate_json(arguments.question.read_text(encoding="utf-8"))
     except ValidationError as error:
-        sys.exit(f"The question can't be used. {error}")
+        problems = [" ".join([*map(str, problem["loc"]), problem["msg"]]) for problem in error.errors()]
+        sys.exit("The question can't be used: " + "; ".join(problems))
     with open_store(arguments.store) as store:
         print(answer_as_text(answer(store, question, groups_shown=set())))
 
