@@ -17,9 +17,15 @@ python -m venv .venv
 .venv\Scripts\python run.py --data "C:\path\to\coherent-clinical-data-csv"
 ```
 
-This takes about 30 seconds on a laptop. It cleans the files, builds the private store, answers the research question, and answers it again with a second, separate program. It stops with an error if any row is unaccounted for or if the two answers differ.
+This takes under a minute on a laptop. It cleans the files, builds the private store, answers the research question, and answers it again with a second, separate program. It stops with an error if any row is unaccounted for or if the two answers differ.
 
 Any folder with the same four files works. Extra columns are ignored.
+
+**Or choose the folder on the page.** Start `api.py`, open http://127.0.0.1:8000 and press "Choose a folder". The page runs the same command on that folder, shows its results, and then runs the two demos below on it. The files are read where they are. Nothing is uploaded. If a run fails, the page says why and keeps the earlier results.
+
+```powershell
+.venv\Scripts\python api.py
+```
 
 | Result in `output/` | Holds | For |
 |---|---|---|
@@ -46,7 +52,7 @@ Any folder with the same four files works. Extra columns are ignored.
 | `tests\break_rules.py` | breaks each rule on purpose and checks that a test notices |
 | `tests\long_sessions.py` | asks 1,200 hostile questions and searches for what got through |
 
-Run `demo_bad_inputs.py` and `attack.py` before `api.py` to see their results on the page. Stop the API with Ctrl+C. After a new run, start it again so that it reads the new store. To clear the question history, delete `output\questions_answered.jsonl`.
+Run `demo_bad_inputs.py` and `attack.py` before `api.py` to see their results on the page. Stop the API with Ctrl+C. After a new run from the command line, start it again so that it reads the new store. Choosing a folder on the page does this by itself. To clear the question history, delete `output\questions_answered.jsonl`.
 
 ## Ask a question
 
@@ -102,7 +108,7 @@ The made-up ID stands in for the name, address, SSN, licence, passport and patie
 1. It refuses a group that differs from an earlier one by 1 to 9 patients.
 2. It treats all the counts as equations and solves them together, like school algebra. If a new count would leave a solved equation about 1 to 9 patients, it is refused.
 
-The total number of patients counts as an earlier group too. Every refusal uses the same message. The history is shared by everyone who uses the server, and it survives a restart.
+The total number of patients counts as an earlier group too. Every refusal uses the same message. The history is shared by everyone who uses the server, and it survives a restart. Choosing the same patients again on the page doesn't clear it. A folder with none of the same patients starts a new one.
 
 **How well it works.** `attack.py` runs 1,200 attacks on the real store. Each one aims at a group of 1 to 9 patients and wins if it learns the exact size.
 

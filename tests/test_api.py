@@ -115,7 +115,7 @@ def test_questions_sent_at_the_same_moment_are_still_compared(client):
 
 
 def test_no_address_returns_rows_or_ids(client):
-    assert sorted(client.app.openapi()["paths"]) == ["/count", "/names", "/results"]
+    assert sorted(client.app.openapi()["paths"]) == ["/choose-folder", "/count", "/names", "/results", "/test-folder"]
     for address in ("/names", "/results"):
         assert "patient " not in client.get(address).text
 
@@ -129,7 +129,10 @@ def test_the_page_opens(client):
     assert "Mini Clinical Data Platform" in client.get("/").text
 
 
-def test_a_missing_store_is_explained(tmp_path, monkeypatch):
+def test_without_a_store_the_page_opens_and_asks_for_a_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(api, "OUTPUT", tmp_path)
-    with pytest.raises(SystemExit, match="Run run.py first"):
-        api.main()
+    with TestClient(api.app) as client:
+        assert client.get("/").status_code == 200
+        replies = [client.get("/results"), client.get("/names"), client.post("/count", json={"drug": "metformin"}),
+                   client.post("/test-folder")]
+        assert [reply.status_code for reply in replies] == [409] * 4

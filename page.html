@@ -13,6 +13,7 @@
     --label: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
   main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; }
   h1, h2, h3, button, .value { font-family: var(--label); }
@@ -59,6 +60,11 @@
   #verdict { margin-top: 14px; }
   .stamp { font-family: var(--label); font-weight: 600; border: 2px solid var(--ink); padding: 1px 10px; }
 
+  .working { height: 41px; margin: 16px 0 10px; overflow: hidden; }
+  .working svg { display: block; width: 100%; height: 100%; }
+  .working path { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  #folder-status { margin: 14px 0 0; }
+
   form { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: end; margin-top: 20px; }
   label { display: grid; gap: 5px; font-size: .92rem; font-weight: 600; }
   label.tick { display: flex; align-items: center; min-height: 44px; }
@@ -91,6 +97,7 @@
   @media (max-width: 560px) { .strips { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: no-preference) {
     .trace svg { animation: draw 1.6s ease-in-out; }
+    .working svg { animation: draw 2.4s linear infinite; }
     @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
   }
 </style>
@@ -104,6 +111,15 @@
   <div id="answer"></div>
   <ul class="checks" id="checks"></ul>
 
+  <section>
+    <h2 id="folder-title">Run it on another folder</h2>
+    <p>Choose a folder that holds <b>patients.csv</b>, <b>conditions.csv</b>, <b>medications.csv</b> and <b>observations.csv</b>. It is read on this computer. Nothing is uploaded.</p>
+    <button id="choose-folder">Choose a folder</button>
+    <div class="paper working" id="working" hidden></div>
+    <p id="folder-status" aria-live="polite"></p>
+  </section>
+
+  <div id="results">
   <section id="attack-section" hidden>
     <h2 id="attack-title"></h2>
     <p>Counts that are each allowed can be added and subtracted until only a few patients are left. Every small square is one attack like that. An inked square is an attack that won: it learned the exact size of a group of 1 to 9 patients.</p>
@@ -158,6 +174,7 @@
       <div><h3>What a refusal says</h3><p>A refusal has one wording for every reason, but it still hints that something small is near.</p></div>
     </div>
   </section>
+  </div>
 </main>
 
 <script>
@@ -244,12 +261,11 @@ function strip(attacks, defence, questions) {
 }
 
 function showAttacks({ defences, attacks, example }) {
-  place("attack-section").hidden = false;
   place("attack-title").textContent = `We attacked our own counts ${shown(attacks.length)} times`;
   const kinds = [...new Set(attacks.map(attack => attack.questions))];
   // Attacks that beat the simplest rule come first, so its strip fills from the left.
   const sorted = [...attacks].sort((a, b) => b.exposed[0] - a.exposed[0]);
-  place("defences").append(...defences.map((name, defence) => {
+  place("defences").replaceChildren(...defences.map((name, defence) => {
     const row = element("div", undefined, "defence");
     const heading = row.appendChild(element("header"));
     heading.append(element("h3", name), element("span", `${shown(attacks.filter(attack => attack.exposed[defence]).length)} attacks won`));
@@ -258,7 +274,9 @@ function showAttacks({ defences, attacks, example }) {
     return row;
   }));
   place("live").hidden = !example;
-  place("run-attack").addEventListener("click", () => runAttack(example));
+  place("sum").replaceChildren();
+  place("verdict").textContent = "";
+  place("run-attack").onclick = () => runAttack(example);
 }
 
 function inWords({ drug, min_age_at_first_drug: age, gender, diagnosis }) {
@@ -314,6 +332,8 @@ async function ask(event) {
 
 async function fillChoices() {
   const names = await (await fetch("/names")).json();
+  for (const kind of ["diagnosis", "drug", "lab"]) place("form").elements[kind].length = 1;
+  place("reply").replaceChildren();
   for (const { kind, code, name } of names) {
     const option = element("option", kind === "drug" ? name : `${name} (${code})`);
     option.value = code;
@@ -322,37 +342,84 @@ async function fillChoices() {
 }
 
 async function showResults() {
-  const { answer, files, rules, second_method_agrees, dates_shifted, bad_inputs, attack } = await (await fetch("/results")).json();
+  const response = await fetch("/results");
+  for (const part of ["results", "question", "answer", "checks"]) place(part).hidden = !response.ok;
+  if (!response.ok) {
+    place("headline").textContent = "Choose a folder of patient records to start.";
+    place("folder-title").textContent = "Your data folder";
+    return;
+  }
+  place("folder-title").textContent = "Run it on another folder";
+  const { answer, files, rules, second_method_agrees, dates_shifted, bad_inputs, attack } = await response.json();
   place("headline").textContent = answer.count == null
     ? "Fewer than 10 patients fit, so we don't say how many."
     : `${shown(answer.count)} patients fit. We can count them without showing one.`;
-  if (answer.steps.length) place("answer").append(trace(answer.steps));
-  place("checks").append(
+  place("answer").replaceChildren(...(answer.steps.length ? [trace(answer.steps)] : []));
+  place("checks").replaceChildren(
     element("li", second_method_agrees ? "✓ Counted again by a second program that shares no code" : "✗ The second program gives another number"),
     element("li", dates_shifted ? "✓ Every patient's dates are shifted" : "Dates are not shifted in this run"));
 
-  place("files").append(table(["File", "Rows read", "Rows kept", "Rows removed"],
+  place("files").replaceChildren(table(["File", "Rows read", "Rows kept", "Rows removed"],
     files.map(file => [file.file, file.read, file.kept, file.removed])));
   const touched = rules.filter(rule => rule.rows !== 0);
-  place("rules").append(table(["File", "What happened", "Rule", "Rows"],
+  place("rules").replaceChildren(table(["File", "What happened", "Rule", "Rows"],
     touched.map(rule => [rule.file, rule.action, rule.rule, rule.rows])));
   place("untouched").textContent = `${rules.length - touched.length} more checks ran and found nothing.`;
 
+  place("attack-section").hidden = place("stolen").hidden = !attack;
   if (attack) {
     showAttacks(attack);
-    place("stolen").hidden = false;
     place("stolen-text").textContent = `If someone copied the clean dataset itself, gender and two diagnoses with ages would fit one patient only ${attack.singled_out_percent}% of the time. So it stays with the data owner, and only counts go out.`;
   }
+  place("bad-section").hidden = !bad_inputs;
   if (bad_inputs) {
-    place("bad-section").hidden = false;
     place("copies").textContent = `Tried on a copy of some patients. The answer there is ${bad_inputs.answer_clean_copy} without the bad rows and ${bad_inputs.answer_bad_copy} with them.`;
-    place("bad").append(table(["Bad input", "Response", "Caught"],
+    place("bad").replaceChildren(table(["Bad input", "Response", "Caught"],
       bad_inputs.outcomes.map(outcome => [outcome.input, outcome.response, outcome.caught ? "✓ Yes" : "✗ No"])));
+  }
+  await fillChoices();
+}
+
+// Show a heartbeat and the seconds passed while the computer works, because a full run takes about a minute.
+async function whileWorking(message, address) {
+  const start = Date.now();
+  const tick = () => place("folder-status").textContent = `${message} ${Math.round((Date.now() - start) / 1000)} s`;
+  const timer = setInterval(tick, 1000);
+  tick();
+  place("working").hidden = false;
+  try {
+    const response = await fetch(address, { method: "POST" });
+    const reply = await response.json();
+    return response.ok ? reply : { message: reply.detail };
+  } catch {
+    return { message: "The server stopped. Start api.py again and reload this page." };
+  } finally {
+    clearInterval(timer);
+    place("working").hidden = true;
   }
 }
 
+async function chooseFolder() {
+  place("choose-folder").disabled = true;
+  const reply = await whileWorking("A folder window is open. Once you choose, cleaning and counting take about a minute.", "/choose-folder");
+  if (reply.ready) {
+    await showResults();
+    const tests = await whileWorking(`${reply.message} Next, we add bad rows to a copy of it and attack its counts.`, "/test-folder");
+    await showResults();
+    reply.message = [reply.message, ...(tests.problems || [tests.message])].join(" ");
+  }
+  place("folder-status").textContent = reply.message;
+  place("choose-folder").disabled = false;
+}
+
+const beat = "h12l3,-3l3,3h5l2,3l4,-26l4,32l3,-9h6l5,-6l5,6h12";
+const heartbeat = drawing(640, 40, { line: "M0,28" + beat.repeat(10) });
+heartbeat.setAttribute("preserveAspectRatio", "none");
+heartbeat.setAttribute("aria-hidden", "true");
+place("working").append(heartbeat);
+
 place("form").addEventListener("submit", ask);
-fillChoices();
+place("choose-folder").addEventListener("click", chooseFolder);
 showResults();
 </script>
 </body>

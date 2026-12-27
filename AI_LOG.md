@@ -61,3 +61,17 @@ Tool: an AI coding assistant. The instruction files (PROJECT.md, SCORING.md, the
 7. `attack.py` crashed on data where nobody has two diagnoses. Its own test found it.
 8. Five of the new deliberate breaks went unnoticed at first, because two checks covered for each other. The tests now hold the sessions that need each check.
 9. The first versions of three attack scripts ran for minutes, because they asked the database the same thing again and again.
+
+## Choosing a folder on the page (28 December 2026)
+
+**Written by AI:** `new_folder.py`, the two new addresses in `api.py`, their tests, and the new part of the page.
+
+**From the project owner:** the idea. They saw in the brief that the judges may use another folder, and asked why people couldn't just select one.
+
+**What AI got wrong**
+
+1. After a new run from the command line, the page would have shown the attack results of the earlier folder next to the new answer. This was there before the button. A new run now deletes them.
+2. `demo_bad_inputs.py` crashed on a folder with no metformin, diabetes or HbA1c rows. It now says what is missing.
+3. Parts of the page that were marked as hidden would still have been shown, because of their layout rules.
+4. Two of the first tests used made-up patients who were all alike, so there was nothing to remember and nothing to attack. The patients now differ.
+5. No test noticed when the attack results of the earlier folder stayed on the page. `tests/break_rules.py` found that, and one does now.

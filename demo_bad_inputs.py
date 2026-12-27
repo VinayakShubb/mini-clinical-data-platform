@@ -55,7 +55,10 @@ def copy_patients(data_folder, chosen, target_folders):
 def example_row(folder, file, column, text):
     rows = read_rows(folder / f"{file}.csv")
     header = next(rows)
-    return next(dict(zip(header, row)) for row in rows if text in row[header.index(column)].lower())
+    for row in rows:
+        if text in row[header.index(column)].lower():
+            return dict(zip(header, row))
+    sys.exit(f"The bad input tests need a patient on metformin with a row for {text} in {file}.csv. This folder has none.")
 
 
 def bad_inputs(folder, patient_ids):

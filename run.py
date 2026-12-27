@@ -22,12 +22,15 @@ from pipeline.report import answer_as_text, check_totals, count_rows, count_rule
 PROJECT = Path(__file__).parent
 RESEARCH_QUESTION = PROJECT / "questions" / "metformin_hba1c.json"
 STORE_NAME = "clean.duckdb"
+TEST_RESULTS = ["bad_inputs.json", "attack.json"]
 
 
 def build_store(data_folder, output_folder, shift_dates=True):
     """Run the pipeline on one folder. Return the row totals and what each rule did."""
     output_folder.mkdir(parents=True, exist_ok=True)
-    (output_folder / STORE_NAME).unlink(missing_ok=True)
+    # The test results belong to the earlier run, so the page must not show them next to a new answer.
+    for name in [STORE_NAME, *TEST_RESULTS]:
+        (output_folder / name).unlink(missing_ok=True)
     key = read_or_create_key(PROJECT / "secret")
     # The raw rows live only in this temporary folder, which is deleted even after an error.
     with tempfile.TemporaryDirectory() as temporary_folder:

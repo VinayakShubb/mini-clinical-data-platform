@@ -72,6 +72,10 @@ BREAKS = [
     ("almost everyone counted", "pipeline/query.py", "new_history(everyone(store))", "new_history(frozenset([0]))", "query"),
     ("steps shown without the check", "pipeline/query.py", "len(group) if try_to_show(group, history) else HIDDEN", "len(group)", "query"),
     ("history lost at a restart", "api.py", "*read_answered_questions()", "", "api"),
+    ("history cleared by choosing the same folder", "new_folder.py", "keep_history = old_store is not None and shares_a_patient(old_store, new_output / STORE_NAME)", "keep_history = False", "new_folder"),
+    ("bad folder replaces good results", "api.py", "if problem:\n            return", "if False:\n            return", "new_folder"),
+    ("old attack shown with a new folder", "new_folder.py", "for name in [*TEST_RESULTS, ", "for name in [", "new_folder"),
+    ("crash text shown on the page", "new_folder.py", '"Traceback" in finished.stderr', "False", "new_folder"),
     ("patient_id field accepted", "pipeline/query.py", 'extra="forbid"', 'extra="ignore"', "query"),
 ]
 

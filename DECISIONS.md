@@ -75,3 +75,15 @@ These win over PROJECT.md where they differ.
 **27. The clean store is not for publishing.** Gender and two diagnoses with ages single out a patient 74% of the time. Turned down: removing ages and exact dates, because the research question needs both.
 
 **28. The page is drawn as ECG paper.** The falling line is the count after each condition, to scale. Each small square is one attack, and an inked square is an attack that won. Turned down: a chart library, which would need an internet connection or another package.
+
+## Decisions after adding the folder button
+
+**29. A folder can be chosen on the page.** The brief says the judges may use another folder, and the button saves typing a path. It runs `run.py` itself, so the page and the command line can't give different answers. Turned down: sending the files through the browser, which would copy 340 MB of raw patient records.
+
+**30. The folder window is opened by Python, not by the web page.** So no web address accepts a path, and nobody can use the API to look around the disk. It works only on the computer that runs `api.py`.
+
+**31. New results replace the old ones only after a run succeeds.** A wrong folder shows a message and changes nothing.
+
+**32. The question history is kept if the new folder shares any patient with the old one.** Otherwise, choosing the same folder again would clear the history, and someone could then ask the other half of a subtraction. Made-up IDs stay the same between runs, so shared patients can be found. Counts taken from two versions of the same data can still be compared by hand.
+
+**33. A new run deletes the attack and bad input results of the earlier one.** They describe other data.

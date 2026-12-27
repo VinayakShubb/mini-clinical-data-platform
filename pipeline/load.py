@@ -17,7 +17,8 @@ def load_files(staging, data_folder, temporary_folder):
     for file, needed_columns in NEEDED_COLUMNS.items():
         path = data_folder / f"{file}.csv"
         if not path.is_file():
-            sys.exit(f"{path.name} is missing. Put it in the folder given with --data: {data_folder}")
+            sys.exit(f"{path.name} is missing from {data_folder}. It needs these files: "
+                     f"{', '.join(f'{name}.csv' for name in NEEDED_COLUMNS)}.")
         numbered_path = temporary_folder / f"{file}_numbered.csv"
         broken_rows = number_rows(path, needed_columns, numbered_path)
         staging.execute(

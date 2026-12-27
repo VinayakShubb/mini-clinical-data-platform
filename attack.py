@@ -132,6 +132,8 @@ def main():
     with ProcessPoolExecutor(max_workers=3) as processes:
         attacks = [attack for attacks in processes.map(attack_every_defence, [store_path] * 3, [arguments.seed] * 3, [1, 2, 3])
                    for attack in attacks]
+    if not attacks:
+        sys.exit("This folder has no group of 1 to 9 patients that a few counts could give away, so there is nothing to attack.")
     with open_store(store_path) as store:
         example = find_example(store, attacks)
         singled_out = share_singled_out(store)

@@ -1,0 +1,137 @@
+"""Choosing a folder on the page. Only the folder window is replaced here, everything after it runs for real."""
+
+import random
+
+import pytest
+from conftest import diabetes, hba1c, metformin, patient
+from fastapi.testclient import TestClient
+
+import api
+import new_folder
+from run import build_store
+
+
+@pytest.fixture
+def choose(data_folder, tmp_path, monkeypatch):
+    """The API with no results yet, and a function that chooses a folder of patients on metformin.
+
+    All have diabetes. All but 20 have illness A, and all but 24 have illness B.
+    """
+    monkeypatch.setattr(api, "OUTPUT", tmp_path / "output")
+    with TestClient(api.app) as client:
+
+        def choose_patients(names, folder=None):
+            folder = folder or data_folder(
+                patients=[patient(name) for name in names],
+                conditions=[*[diabetes(name) for name in names], *[diabetes(name, CODE="A") for name in names[:-20]],
+                            *[diabetes(name, CODE="B") for name in names[:-24]]],
+                medications=[metformin(name) for name in names],
+                observations=[hba1c(name) for name in names],
+            )
+            monkeypatch.setattr(api, "ask_for_folder", lambda: str(folder))
+            return client.post("/choose-folder").json()
+
+        choose_patients.client = client
+        yield choose_patients
+
+
+def names(first, last):
+    return [f"patient {number}" for number in range(first, last)]
+
+
+def count_of(choose):
+    return choose.client.post("/count", json={"drug": "metformin"}).json()["count"]
+
+
+def test_the_page_shows_the_chosen_folder_and_then_the_next_one(choose):
+    assert choose(names(0, 30))["ready"]
+    assert choose.client.get("/results").json()["answer"]["count"] == count_of(choose) == 30
+    assert choose(names(100, 145))["ready"]
+    assert choose.client.get("/results").json()["answer"]["count"] == count_of(choose) == 45
+
+
+def test_a_bad_folder_is_explained_and_the_earlier_results_stay(choose, tmp_path):
+    choose(names(0, 30))
+    (tmp_path / "empty").mkdir()
+    reply = choose([], folder=tmp_path / "empty")
+    assert not reply["ready"]
+    assert "patients.csv is missing" in reply["message"]
+    assert count_of(choose) == 30
+
+
+def test_closing_the_window_changes_nothing(choose, monkeypatch):
+    choose(names(0, 30))
+    monkeypatch.setattr(api, "ask_for_folder", lambda: "")
+    assert not choose.client.post("/choose-folder").json()["ready"]
+    assert count_of(choose) == 30
+
+
+def test_choosing_the_same_patients_again_does_not_clear_the_history(choose):
+    """Otherwise 40 with A, a second run, and 36 with B would show that 4 have A and not B."""
+    choose(names(0, 60))
+    assert choose.client.post("/count", json={"diagnosis": "A"}).json()["count"] == 40
+    choose(names(0, 60))
+    assert choose.client.post("/count", json={"diagnosis": "B"}).json()["count"] is None
+    choose(names(100, 160))
+    assert choose.client.post("/count", json={"diagnosis": "B"}).json()["count"] == 36
+
+
+def test_a_file_held_open_by_a_spreadsheet_is_named(choose, monkeypatch):
+    choose(names(0, 30))
+
+    def blocked(source, target):
+        raise PermissionError(13, "in use", str(target))
+
+    monkeypatch.setattr(new_folder.shutil, "copyfile", blocked)
+    assert choose(names(100, 145))["message"] == "Close removed_rows.csv and choose the folder again."
+    assert count_of(choose) == 30
+
+
+def test_the_chosen_folder_is_also_tested_and_attacked(choose, data_folder):
+    chance = random.Random(4)
+    people = [patient(name, GENDER=chance.choice("FM"), BIRTHDATE=f"{chance.randint(1951, 1990)}-01-01")
+              for name in names(0, 200)]
+    choose([], folder=data_folder(
+        patients=people, conditions=[diabetes(name) for name in names(0, 90)],
+        medications=[metformin(name) for name in names(0, 200)], observations=[hba1c(name) for name in names(0, 200)]))
+    assert choose.client.get("/results").json()["bad_inputs"] is None
+    assert choose.client.post("/test-folder").json() == {"problems": []}
+    results = choose.client.get("/results").json()
+    assert all(outcome["caught"] for outcome in results["bad_inputs"]["outcomes"])
+    assert results["attack"]["attacks"]
+
+
+def test_a_folder_too_small_to_test_is_explained(choose, data_folder):
+    assert choose([], folder=data_folder(patients=[patient(name) for name in names(0, 30)]))["ready"]
+    bad_inputs, attacks = choose.client.post("/test-folder").json()["problems"]
+    assert "need a patient on metformin" in bad_inputs and "nothing to attack" in attacks
+    results = choose.client.get("/results").json()
+    assert results["bad_inputs"] is results["attack"] is None
+
+
+def test_the_attack_on_the_earlier_folder_is_not_shown_with_the_next_one(choose):
+    choose(names(0, 30))
+    (api.OUTPUT / "attack.json").write_text("{}", encoding="utf-8")
+    choose(names(100, 145))
+    assert choose.client.get("/results").json()["attack"] is None
+
+
+def test_a_new_run_removes_the_test_results_of_the_earlier_one(choose, data_folder, tmp_path):
+    choose(names(0, 30))
+    (api.OUTPUT / "attack.json").write_text("{}", encoding="utf-8")
+    build_store(tmp_path / "data", api.OUTPUT)
+    assert not (api.OUTPUT / "attack.json").exists()
+
+
+def test_a_crash_is_reported_without_its_text(tmp_path, monkeypatch):
+    (tmp_path / "crash.py").write_text("raise ValueError('a private name')", encoding="utf-8")
+    monkeypatch.setattr(new_folder, "PROJECT", tmp_path)
+    problem = new_folder.run_script("crash.py")
+    assert "crash.py stopped" in problem and "private" not in problem
+
+
+def test_a_computer_without_a_folder_window_is_explained(choose, monkeypatch):
+    monkeypatch.setattr(new_folder, "FOLDER_WINDOW", "raise SystemExit(1)")
+    monkeypatch.setattr(api, "ask_for_folder", new_folder.ask_for_folder)
+    reply = choose.client.post("/choose-folder")
+    assert reply.status_code == 500 and "run.py --data" in reply.json()["detail"]
