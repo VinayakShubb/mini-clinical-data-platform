@@ -52,10 +52,26 @@ These win over PROJECT.md where they differ.
 
 **17. The steps shown follow the same rule as the questions.** Each step is a group that has been counted. One function decides both, and it treats "all patients" as already counted.
 
-**18. The question history belongs to the API, in memory.** `ask.py` is for the data owner, who has the raw files anyway. The README says what this misses.
+**18. The question history belongs to the API.** `ask.py` is for the data owner, who has the raw files anyway. At first the history was only in memory; entry 25 changed that.
 
 **19. The secret key is ours to lose.** Without the key the same patients get new IDs in the next run. If it leaks, anyone who also has the raw patient IDs can match them to the made-up ones.
 
 **20. One plain web page was added.** PROJECT.md section 12 left it out. The project owner asked what to show at the end, and the page makes the demo easier to follow. It is one HTML file with no framework, and it shows only what the API already returns.
 
 **21. The API reads the store and the report together when it starts.** Windows lets an open DuckDB file be deleted, so a new run can't be blocked while the API runs. Reading both at once stops a new report from appearing next to an old store.
+
+## Decisions after attacking our own system
+
+**22. All counts shown are solved together as equations.** Our first version compared two groups at a time. `attack.py` beat it 7 times in 1,200, with four and eight questions. The new one lost 0. Turned down: random noise on counts, because the brief asks for an exact answer.
+
+**23. The check of two counts at a time stays.** It looks redundant next to the equations, but without it 14 of 150 made-up sessions gave a small group away. With both checks, none did.
+
+**24. The equations are solved in two orders.** One order can hide a small group behind another. With one order, 12 hostile sessions gave away 4 small groups. With two orders, 36 sessions gave away none. Turned down: checking every possible combination, which took over 4 seconds for one question after 44 questions.
+
+**25. Answered questions are saved, so a restart doesn't clear the history.** The file holds only questions that got an answer, never a count or a refused question.
+
+**26. A file with a removal count of 1 to 9 hides its other counts too, for researchers.** Rows read less rows kept gives the hidden number. This is the same subtraction attack, and our own report was open to it. The real data has no such count. `report.md` stays exact, because it is for the data owner.
+
+**27. The clean store is not for publishing.** Gender and two diagnoses with ages single out a patient 74% of the time. Turned down: removing ages and exact dates, because the research question needs both.
+
+**28. The page is drawn as ECG paper.** The falling line is the count after each condition, to scale. Each small square is one attack, and an inked square is an attack that won. Turned down: a chart library, which would need an internet connection or another package.

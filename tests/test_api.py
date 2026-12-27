@@ -1,4 +1,5 @@
 import json
+import random
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -64,6 +65,19 @@ def test_a_small_group_and_an_empty_one_get_the_same_reply(client):
 )
 def test_a_question_with_wrong_fields_is_rejected(client, body):
     assert client.post("/count", content=body, headers={"Content-Type": "application/json"}).status_code == 422
+
+
+def test_junk_never_crashes_the_api_or_gets_a_small_count(client):
+    chance = random.Random(8)
+    fields = ["diagnosis", "drug", "min_age_at_first_drug", "gender", "lab", "lab_above", "lab_below",
+              "lab_after_first_drug", "patient_id", ""]
+    values = [None, True, -1, 0, 18, 10**400, 1e308, -0.0, "", " ", "F", "metformin", "44054006", "4548-4", "x" * 5000,
+              "'; DROP TABLE patients; --", "\u0000", "\u202e", "\U0001f600", [], {}, ["F"], {"drug": "metformin"}]
+    for _ in range(400):
+        body = {field: chance.choice(values) for field in chance.sample(fields, chance.randint(0, 5))}
+        reply = client.post("/count", content=json.dumps(body), headers={"Content-Type": "application/json"})
+        assert reply.status_code in (200, 422), body
+        assert reply.json().get("count") is None or reply.json()["count"] >= 10
 
 
 def test_a_rejection_names_the_field_and_does_not_repeat_the_value(client):

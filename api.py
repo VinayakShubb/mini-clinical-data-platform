@@ -45,8 +45,9 @@ def read_answered_questions():
 
 def read_results():
     results = json.loads((OUTPUT / "results.json").read_text(encoding="utf-8"))
-    bad_inputs = OUTPUT / "bad_inputs.json"
-    results["bad_inputs"] = json.loads(bad_inputs.read_text(encoding="utf-8")) if bad_inputs.is_file() else None
+    for name in ("bad_inputs", "attack"):
+        file = OUTPUT / f"{name}.json"
+        results[name] = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else None
     return results
 
 
@@ -86,7 +87,7 @@ def names():
 
 @app.get("/results")
 def results():
-    """The research answer, the cleaning report and the bad input tests."""
+    """The research answer, the cleaning report, the bad input tests and the attacks."""
     return app.state.results
 
 

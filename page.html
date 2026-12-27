@@ -5,60 +5,123 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mini Clinical Data Platform</title>
 <style>
-  :root { --ink: #16302b; --soft: #5b6f6a; --line: #d5dedb; --paper: #f6f8f7; --card: #fff; --teal: #0d6e5f; --rust: #a3401c; }
+  :root {
+    color-scheme: light;
+    --ink: #14181f; --soft: #56606e; --rule: #dfe3e8; --page: #fff;
+    --paper: #fff5f4; --square: #f8d5d1; --block: #eeaaa3;
+    --small: 8px;
+    --label: Bahnschrift, "DIN Alternate", "Roboto Condensed", "Arial Narrow", sans-serif;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 72px; }
-  h1 { font-size: 1.1rem; margin: 0; }
-  h2 { font: 600 1.45rem/1.25 Georgia, serif; margin: 0 0 4px; }
-  p { margin: 0 0 16px; max-width: 68ch; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 24px 80px; }
+  h1, h2, h3, button, .value { font-family: var(--label); }
+  h1 { font-size: clamp(2.1rem, 5.2vw, 3.7rem); line-height: 1.06; font-weight: 600; letter-spacing: -.015em; margin: 32px 0 14px; max-width: 24ch; text-wrap: balance; }
+  h2 { font-size: clamp(1.6rem, 3.4vw, 2.2rem); line-height: 1.12; font-weight: 600; margin: 0 0 8px; text-wrap: balance; }
+  h3 { font-size: 1.12rem; font-weight: 600; margin: 0; }
+  p { margin: 0 0 14px; max-width: 66ch; }
   .soft { color: var(--soft); }
-  section { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 24px; margin-top: 20px; }
-  .answer { display: grid; grid-template-columns: minmax(200px, 1fr) 2fr; gap: 32px; }
-  .number { font: 600 5.5rem/1 Georgia, serif; color: var(--teal); }
-  .checks { list-style: none; padding: 0; margin: 12px 0 0; }
-  .step { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin-bottom: 12px; }
-  .bar { grid-column: 1 / -1; height: 8px; background: var(--paper); border-radius: 4px; overflow: hidden; }
-  .bar div { height: 100%; background: var(--teal); }
-  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; align-items: end; }
-  label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
-  label.tick { display: flex; align-items: center; min-height: 42px; }
-  select, input:not([type=checkbox]) { font: inherit; font-weight: 400; width: 100%; height: 42px; padding: 0 10px; color: inherit; background: #fff; border: 1px solid #9fb0ab; border-radius: 4px; }
-  button { font: inherit; font-weight: 600; height: 42px; padding: 0 20px; border: 0; border-radius: 4px; background: var(--teal); color: #fff; cursor: pointer; }
-  button:hover { background: #09574b; }
-  :focus-visible { outline: 3px solid #e0a526; outline-offset: 2px; }
-  #reply { margin-top: 20px; min-height: 1.5em; }
-  #reply .count { font: 600 2.6rem/1.1 Georgia, serif; color: var(--teal); }
-  .refused { border-left: 4px solid var(--rust); padding: 8px 14px; color: var(--rust); font-weight: 600; }
-  .scroll { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: .94rem; }
-  th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .name { font-family: var(--label); font-weight: 600; margin: 0; }
+  section { margin-top: 88px; }
+
+  /* ECG paper: small squares, and a heavier line around every five of them. */
+  .paper {
+    border: 1px solid var(--block); background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--block) 1px, transparent 1px), linear-gradient(90deg, var(--block) 1px, transparent 1px),
+      linear-gradient(var(--square) 1px, transparent 1px), linear-gradient(90deg, var(--square) 1px, transparent 1px);
+    background-size: calc(5 * var(--small)) calc(5 * var(--small)), calc(5 * var(--small)) calc(5 * var(--small)),
+      var(--small) var(--small), var(--small) var(--small);
+  }
+
+  .trace { position: relative; height: 241px; }
+  .trace svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .trace path { fill: none; stroke: var(--ink); stroke-width: 3; vector-effect: non-scaling-stroke; }
+  .trace .value { position: absolute; padding: 0 10px 2px; font-size: 1.9rem; line-height: 1.1; font-weight: 600; }
+  .conditions { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 8px 0 0; padding: 0; list-style: none; }
+  .conditions li { padding: 0 16px 0 10px; font-size: .92rem; line-height: 1.35; color: var(--soft); }
+  .conditions b { display: none; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 28px; list-style: none; margin: 24px 0 0; padding: 0; }
+
+  .defence { margin-top: 30px; }
+  .defence header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; margin-bottom: 8px; }
+  .strips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .strips svg { display: block; width: 100%; background: var(--paper); }
+  .strips .won { fill: var(--ink); }
+  .strips .square, .strips .block { fill: none; stroke: var(--square); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .strips .block { stroke: var(--block); }
+  .strips p { font-size: .88rem; margin: 5px 0 0; color: var(--soft); }
+
+  .live { margin-top: 40px; border-top: 3px solid var(--ink); padding-top: 18px; display: grid; grid-template-columns: 1fr 1.25fr; gap: 20px 48px; }
+  .sum { list-style: none; margin: 0; padding: 0; }
+  .sum li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 8px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .sum .value { font-size: 1.35rem; font-weight: 600; }
+  #verdict { margin-top: 14px; }
+  .stamp { font-family: var(--label); font-weight: 600; border: 2px solid var(--ink); padding: 1px 10px; }
+
+  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: end; margin-top: 20px; }
+  label { display: grid; gap: 5px; font-size: .92rem; font-weight: 600; }
+  label.tick { display: flex; align-items: center; min-height: 44px; }
+  select, input:not([type=checkbox]) { font: inherit; font-weight: 400; width: 100%; height: 44px; padding: 0 10px; color: inherit; background: #fff; border: 1px solid #8b95a3; border-radius: 3px; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); }
+  button { font-size: 1.05rem; font-weight: 600; height: 44px; padding: 0 22px; border: 0; border-radius: 3px; background: var(--ink); color: #fff; cursor: pointer; justify-self: start; }
+  button:hover { background: #39424f; }
+  button:disabled { background: var(--soft); cursor: default; }
+  :focus-visible { outline: 3px solid #2f6fdb; outline-offset: 2px; }
+  #reply { margin-top: 28px; }
+
+  .scroll { overflow-x: auto; margin-top: 18px; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  th, td { text-align: left; padding: 9px 16px 9px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; border-bottom: 2px solid var(--ink); }
   .amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  h3 { font-size: 1rem; margin: 24px 0 4px; }
-  @media (max-width: 700px) { .answer { grid-template-columns: 1fr; } .number { font-size: 4.2rem; } }
+  .limits { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 24px 40px; margin-top: 22px; }
+  .limits h3 { margin-bottom: 4px; }
+
+  @media (max-width: 760px) {
+    section { margin-top: 64px; }
+    .trace { height: 161px; }
+    .trace .value { font-size: 1.35rem; padding: 0 5px 1px; }
+    .conditions { display: block; }
+    .conditions li { display: grid; grid-template-columns: 3.4em 1fr; padding: 6px 0; border-bottom: 1px solid var(--rule); }
+    .conditions b { display: block; color: var(--ink); }
+    .live { grid-template-columns: 1fr; }
+    .strips { gap: 8px; }
+  }
+  @media (max-width: 560px) { .strips { grid-template-columns: 1fr; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .trace svg { animation: draw 1.6s ease-in-out; }
+    @keyframes draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>Mini Clinical Data Platform</h1>
-  <p class="soft">Counts of patients only. No page or address here shows a patient.</p>
+  <p class="name">Mini Clinical Data Platform</p>
 
-  <section class="answer">
-    <div>
-      <div class="number" id="number">…</div>
-      <div>patients</div>
-      <ul class="checks soft" id="checks"></ul>
-    </div>
-    <div>
-      <h2>Adults with type 2 diabetes who had an HbA1c above 5.7% after starting metformin</h2>
-      <p class="soft">Patients left after each condition</p>
-      <div id="steps"></div>
+  <h1 id="headline">Reading the results…</h1>
+  <p id="question">Adults with type 2 diabetes who had an HbA1c above 5.7% after their first metformin date.</p>
+  <div id="answer"></div>
+  <ul class="checks" id="checks"></ul>
+
+  <section id="attack-section" hidden>
+    <h2 id="attack-title"></h2>
+    <p>Counts that are each allowed can be added and subtracted until only a few patients are left. Every small square is one attack like that. An inked square is an attack that won: it learned the exact size of a group of 1 to 9 patients.</p>
+    <div id="defences"></div>
+
+    <div class="live" id="live">
+      <div>
+        <h3>Run one attack now</h3>
+        <p>This sends four real questions to this page's own API. The first two rules above would answer all four, and one small sum would then give the size of a small group.</p>
+        <button id="run-attack">Run the attack</button>
+      </div>
+      <div aria-live="polite"><ol class="sum" id="sum"></ol><p id="verdict"></p></div>
     </div>
   </section>
 
   <section>
-    <h2>Ask a question</h2>
-    <p class="soft">Every field narrows the group. Leave out what you don't need.</p>
+    <h2>Ask your own question</h2>
+    <p>Each field narrows the group. Leave out what you don't need.</p>
     <form id="form">
       <label>Diagnosis <select name="diagnosis"><option value="">Any</option></select></label>
       <label>Drug <select name="drug"><option value="">Any</option></select></label>
@@ -74,29 +137,50 @@
   </section>
 
   <section>
-    <h2>What was cleaned</h2>
+    <h2>Every row is accounted for</h2>
+    <p>Rows read equal rows kept plus rows removed, in each file.</p>
     <div class="scroll" id="files"></div>
-    <h3>Rules that touched rows</h3>
     <div class="scroll" id="rules"></div>
     <p class="soft" id="untouched"></p>
   </section>
 
-  <section>
-    <h2>Bad inputs we tried</h2>
-    <p class="soft" id="copies">Run demo_bad_inputs.py to fill this in.</p>
+  <section id="bad-section" hidden>
+    <h2>Bad inputs we added on purpose</h2>
+    <p id="copies"></p>
     <div class="scroll" id="bad"></div>
+  </section>
+
+  <section>
+    <h2>What this can't stop</h2>
+    <div class="limits">
+      <div id="stolen" hidden><h3>A stolen dataset</h3><p id="stolen-text"></p></div>
+      <div><h3>A very long attack</h3><p>In our tests, sessions of 100 hostile questions gave nothing away. Much longer ones very rarely did. A real system would also limit how many questions one person can ask.</p></div>
+      <div><h3>What a refusal says</h3><p>A refusal has one wording for every reason, but it still hints that something small is near.</p></div>
+    </div>
   </section>
 </main>
 
 <script>
 const place = id => document.getElementById(id);
+const shown = value => typeof value === "number" ? value.toLocaleString("en-US") : value;
 
 // textContent is used throughout, so no text from the data can run as code.
 function element(tag, text, className) {
   const made = document.createElement(tag);
-  if (text !== undefined) made.textContent = typeof text === "number" ? text.toLocaleString("en-US") : text;
+  if (text !== undefined) made.textContent = shown(text);
   if (className) made.className = className;
   return made;
+}
+
+function drawing(width, height, path) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  for (const [name, value] of Object.entries(path)) {
+    const line = svg.appendChild(document.createElementNS(svg.namespaceURI, "path"));
+    line.setAttribute("d", value);
+    line.setAttribute("class", name);
+  }
+  return svg;
 }
 
 function table(headings, rows) {
@@ -111,28 +195,104 @@ function table(headings, rows) {
   return made;
 }
 
-function showSteps(target, steps) {
+// One line on ECG paper that falls as each condition leaves fewer patients. The bottom edge is zero.
+function trace(steps) {
   const largest = Math.max(...steps.map(step => Number(step.patients) || 0));
-  target.replaceChildren(...steps.map(step => {
-    const line = element("div", undefined, "step");
-    line.append(element("span", step.condition), element("strong", step.patients));
-    const bar = line.appendChild(element("div", undefined, "bar")).appendChild(element("div"));
-    bar.style.width = `${100 * (Number(step.patients) || 0) / largest}%`;
-    return line;
+  let height = 80;
+  const heights = steps.map(step => height = Number(step.patients) ? 80 * step.patients / largest : height);
+  const path = heights.map((percent, place) => `${place ? "V" : "M0,"}${100 - percent}H${(place + 1) * 100}`).join("");
+
+  const paper = element("div", undefined, "paper trace");
+  const line = drawing(steps.length * 100, 100, { line: path });
+  line.setAttribute("preserveAspectRatio", "none");
+  line.setAttribute("aria-hidden", "true");
+  paper.append(line, ...steps.map((step, place) => {
+    const value = element("span", step.patients, "value");
+    value.style.left = `${100 * place / steps.length}%`;
+    value.style.bottom = `${heights[place]}%`;
+    return value;
   }));
+
+  const conditions = element("ol", undefined, "conditions");
+  conditions.append(...steps.map(step => {
+    const item = element("li");
+    item.append(element("b", step.patients), element("span", step.condition));
+    return item;
+  }));
+  const both = element("div");
+  both.append(paper, conditions);
+  return both;
 }
 
-function showReply(reply) {
-  if (reply.count == null) {
-    const problems = (reply.problems || []).map(problem => `${problem.field} ${problem.problem}`.trim());
-    place("reply").replaceChildren(element("div", [reply.message, ...problems].join(". "), "refused"));
-    return;
+// 400 attacks of one kind, filled column by column. An attack keeps its square on all three strips.
+function strip(attacks, defence, questions) {
+  const rows = 10, columns = Math.ceil(attacks.length / rows);
+  const lines = step => [
+    ...Array.from({ length: Math.floor(columns / step) + 1 }, (_, i) => `M${i * step},0V${rows}`),
+    ...Array.from({ length: Math.floor(rows / step) + 1 }, (_, i) => `M0,${i * step}H${columns}`)].join("");
+  const won = attacks.map((attack, place) => [attack.exposed[defence], place]).filter(([exposed]) => exposed);
+  const svg = drawing(columns, rows, {
+    won: won.map(([, place]) => `M${Math.floor(place / rows)},${place % rows}h1v1h-1z`).join("") || "M0,0",
+    square: lines(1), block: lines(5),
+  });
+  const result = `${questions} questions: ${won.length} of ${attacks.length} attacks won`;
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", result);
+  const made = element("div");
+  made.append(svg, element("p", result));
+  return made;
+}
+
+function showAttacks({ defences, attacks, example }) {
+  place("attack-section").hidden = false;
+  place("attack-title").textContent = `We attacked our own counts ${shown(attacks.length)} times`;
+  const kinds = [...new Set(attacks.map(attack => attack.questions))];
+  // Attacks that beat the simplest rule come first, so its strip fills from the left.
+  const sorted = [...attacks].sort((a, b) => b.exposed[0] - a.exposed[0]);
+  place("defences").append(...defences.map((name, defence) => {
+    const row = element("div", undefined, "defence");
+    const heading = row.appendChild(element("header"));
+    heading.append(element("h3", name), element("span", `${shown(attacks.filter(attack => attack.exposed[defence]).length)} attacks won`));
+    const strips = row.appendChild(element("div", undefined, "strips"));
+    strips.append(...kinds.map(kind => strip(sorted.filter(attack => attack.questions === kind), defence, kind)));
+    return row;
+  }));
+  place("live").hidden = !example;
+  place("run-attack").addEventListener("click", () => runAttack(example));
+}
+
+function inWords({ drug, min_age_at_first_drug: age, gender, diagnosis }) {
+  const parts = [`${drug}, first dose at ${age} or over`];
+  if (gender) parts.push(gender === "F" ? "women" : "men");
+  if (diagnosis) parts.push(`diagnosis ${diagnosis}`);
+  return parts.join(", ");
+}
+
+async function runAttack(questions) {
+  place("run-attack").disabled = true;
+  place("sum").replaceChildren();
+  place("verdict").textContent = "";
+  let refusedAt = 0;
+  for (const [number, question] of questions.entries()) {
+    const reply = await send(question);
+    const line = element("li");
+    line.append(element("span", number === 1 || number === 2 ? "−" : "+", "value"), element("span", inWords(question)),
+      reply.count == null ? element("span", "Refused", "stamp") : element("span", reply.count, "value"));
+    place("sum").append(line);
+    if (reply.count == null) { refusedAt = number + 1; break; }
+    await new Promise(done => setTimeout(done, 900));
   }
-  const steps = element("div");
-  showSteps(steps, reply.steps);
-  const count = element("div", reply.count, "count");
-  count.append(" patients");
-  place("reply").replaceChildren(count, steps);
+  place("verdict").textContent = refusedAt
+    ? `Stopped at question ${refusedAt}. Each count looks harmless, but this one would have completed the sum.`
+    : "All four were answered. The attack won.";
+  place("run-attack").disabled = false;
+}
+
+async function send(question) {
+  const response = await fetch("/count", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(question),
+  });
+  return response.json();
 }
 
 async function ask(event) {
@@ -143,10 +303,13 @@ async function ask(event) {
     const field = event.target.elements[name];
     question[name] = field.type === "checkbox" ? true : field.type === "number" ? Number(value) : value;
   }
-  const response = await fetch("/count", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(question),
-  });
-  showReply(await response.json());
+  const reply = await send(question);
+  if (reply.count != null) {
+    place("reply").replaceChildren(element("h3", `${shown(reply.count)} patients`), trace(reply.steps));
+    return;
+  }
+  const problems = (reply.problems || []).map(problem => `${problem.field} ${problem.problem}`.trim());
+  place("reply").replaceChildren(element("span", [reply.message, ...problems].join(". "), "stamp"));
 }
 
 async function fillChoices() {
@@ -159,25 +322,32 @@ async function fillChoices() {
 }
 
 async function showResults() {
-  const results = await (await fetch("/results")).json();
-  place("number").textContent = results.answer.count ?? "Refused";
-  showSteps(place("steps"), results.answer.steps);
+  const { answer, files, rules, second_method_agrees, dates_shifted, bad_inputs, attack } = await (await fetch("/results")).json();
+  place("headline").textContent = answer.count == null
+    ? "Fewer than 10 patients fit, so we don't say how many."
+    : `${shown(answer.count)} patients fit. We can count them without showing one.`;
+  if (answer.steps.length) place("answer").append(trace(answer.steps));
   place("checks").append(
-    element("li", results.second_method_agrees ? "✓ A second, separate method gives the same number" : "✗ The second method gives another number"),
-    element("li", results.dates_shifted ? "✓ Every patient's dates are shifted" : "Dates are not shifted in this run"));
+    element("li", second_method_agrees ? "✓ Counted again by a second program that shares no code" : "✗ The second program gives another number"),
+    element("li", dates_shifted ? "✓ Every patient's dates are shifted" : "Dates are not shifted in this run"));
 
   place("files").append(table(["File", "Rows read", "Rows kept", "Rows removed"],
-    results.files.map(file => [file.file, file.read, file.kept, file.removed])));
-  const touched = results.rules.filter(rule => rule.rows !== 0);
+    files.map(file => [file.file, file.read, file.kept, file.removed])));
+  const touched = rules.filter(rule => rule.rows !== 0);
   place("rules").append(table(["File", "What happened", "Rule", "Rows"],
     touched.map(rule => [rule.file, rule.action, rule.rule, rule.rows])));
-  place("untouched").textContent = `${results.rules.length - touched.length} more checks ran and found nothing.`;
+  place("untouched").textContent = `${rules.length - touched.length} more checks ran and found nothing.`;
 
-  if (results.bad_inputs) {
-    const { outcomes, answer_clean_copy, answer_bad_copy } = results.bad_inputs;
-    place("copies").textContent = `Tried on a copy of some patients. Answer without the bad rows: ${answer_clean_copy}. With them: ${answer_bad_copy}.`;
+  if (attack) {
+    showAttacks(attack);
+    place("stolen").hidden = false;
+    place("stolen-text").textContent = `If someone copied the clean dataset itself, gender and two diagnoses with ages would fit one patient only ${attack.singled_out_percent}% of the time. So it stays with the data owner, and only counts go out.`;
+  }
+  if (bad_inputs) {
+    place("bad-section").hidden = false;
+    place("copies").textContent = `Tried on a copy of some patients. The answer there is ${bad_inputs.answer_clean_copy} without the bad rows and ${bad_inputs.answer_bad_copy} with them.`;
     place("bad").append(table(["Bad input", "Response", "Caught"],
-      outcomes.map(outcome => [outcome.input, outcome.response, outcome.caught ? "✓" : "✗"])));
+      bad_inputs.outcomes.map(outcome => [outcome.input, outcome.response, outcome.caught ? "✓ Yes" : "✗ No"])));
   }
 }
 

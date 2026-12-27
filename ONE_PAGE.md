@@ -4,21 +4,21 @@
 
 **Design.** One command reads four CSV files into a temporary database, gives every bad row one reason, writes a private store, and answers. SQL cleans the tables and Python does the rest. DuckDB needs no server and stays under 2 GB of memory. A new question is a small JSON file, not new code.
 
-**What the data taught us.** The files are cleaner than we expected: 1,249 repeated rows were removed out of 1,891,032, and nothing else. So the real data can't prove the other rules. 178 tests do, and a script breaks 53 rules one at a time to check that a test notices each. The most useful finding was 12,773 globulin results labelled g/L whose values only make sense in g/dL. We correct the label and keep the number.
+**What the data taught us.** The files are cleaner than we expected: 1,249 repeated rows were removed out of 1,891,032, and nothing else. So the real data can't prove the other rules. 224 tests do, and a script breaks 58 rules one at a time to check that a test notices each. The most useful finding was 12,773 globulin results labelled g/L whose values only make sense in g/dL. We correct the label and keep the number. The answer stayed the same when we shuffled every row, replaced every ID, or doubled all four files.
 
 **Privacy.** Made-up IDs need a secret key. Names, addresses and birth dates never reach the store. Each patient's dates move by a secret 1 to 180 days, and ages are worked out before that, because a leap day can turn 18 into 17. Rare free text is hidden. Counts under 10 are refused, zero included.
 
-**Our own feature.** Two allowed counts can be subtracted to expose one person. The API remembers each group it has shown and refuses one that differs by 1 to 9 patients. The count after each condition follows the same rule. The idea came from asking what someone could learn from two answers that are both allowed.
+**Our own feature: we attacked ourselves.** Allowed counts can be added and subtracted until a few patients are left. `attack.py` tries this 1,200 times. The usual under-10 rule lost 465 attacks. Our first version, which compared two counts at a time, lost 7. So the API now treats every count it has shown as an equation, solves them all together, and refuses a count that would give a small group away. It lost 0.
 
-**Limits.** Three or more combined questions can still get through. So can two people comparing notes, or a server restart. A refusal is a small hint. The brand names we know are the ones in this data, so a new brand with no ingredient in its name would be missed. There is no sign-in.
+**Limits.** In 5 sessions of 250 hostile questions, one small group still got through. A refusal is a small hint. If the clean store itself were stolen, gender and two diagnoses with ages would fit one patient only 74% of the time, so only counts leave the laptop. A new brand name with no ingredient in it would be missed. There is no sign-in.
 
 **Left out, and why.** Docker, a cloud database, a scheduler and machine learning: one command on one laptop doesn't need them. Sign-in and noise on counts: a real system needs both, but they would hide the parts being judged.
 
 **AI log.** An AI coding assistant wrote the code, tests and documents. The project owner set the rules, the order of the cleaning steps and the privacy limits. AI got these wrong, among others:
 
-- A missing birth date became age 90, so the patient counted as an adult. Comparing both methods on the same test found it.
-- The search for leaked names skipped names with an apostrophe. A check against the raw file found it.
-- The first random-data test had almost no matching patients, so it proved little.
+- Our first privacy protection could be beaten with four questions. Attacking it found that.
+- A missing birth date became age 90, so the patient counted as an adult. Comparing both methods found it.
+- Our own report hid a small number that could be worked out by subtraction.
 - The original plan would have deleted 108,308 good text results. Profiling the data first showed it.
 
 The full list is in AI_LOG.md.

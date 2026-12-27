@@ -43,3 +43,21 @@ Tool: an AI coding assistant. The instruction files (PROJECT.md, SCORING.md, the
 
 - `LIVE_CALL.md` gives 38341003 as the code for hypertension. This data uses 59621000.
 - PROJECT.md planned a separate message for similar questions. That would have been a hint, so there is now one message for every refusal.
+
+## Attacking our own system (27 December 2026)
+
+**Written by AI:** `pipeline/guard.py`, `attack.py`, `tests/long_sessions.py`, their tests, and the new page.
+
+**From the project owner:** the request for harder testing, and for something that other teams won't have. The ideas for the attacks, the equations and the ECG page came from AI.
+
+**What AI got wrong**
+
+1. **Our own privacy protection could be beaten.** It compared two counts at a time, so four or eight questions together could still give a small group away. The README listed this as a limit but nobody had measured it. `attack.py` won 7 of 1,200 attacks against it. All counts are now solved together.
+2. **Our own report leaked by subtraction.** It hid a removal count of 1 to 9 but still showed rows read and rows kept. The real data has no such count. Found by reading the code with the attack in mind.
+3. The README said that two people comparing notes could get around the history. That was wrong: everyone on one server shares it.
+4. The first fix still missed 4 small groups in 12 hostile sessions. Solving in a second order closed them.
+5. A more complete version of the fix was far too slow and was thrown away.
+6. After the change, `demo_bad_inputs.py` was committed with a missing import and crashed. No test ran it. One does now.
+7. `attack.py` crashed on data where nobody has two diagnoses. Its own test found it.
+8. Five of the new deliberate breaks went unnoticed at first, because two checks covered for each other. The tests now hold the sessions that need each check.
+9. The first versions of three attack scripts ran for minutes, because they asked the database the same thing again and again.

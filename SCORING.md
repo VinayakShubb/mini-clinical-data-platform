@@ -34,8 +34,8 @@ The five headings and their points come from the brief. The brief doesn't say ho
 | [ ] | The secret key is not in the code, the output or git history | Checked before submitting, on the final commit |
 | [x] | Counts under 10 are refused, and zero gets the same message | `test_fewer_than_10_patients_are_refused_with_one_message`, `test_an_unknown_drug_looks_the_same_as_a_rare_one` |
 | [x] | The API can't return a record or accept a patient ID | `test_no_address_returns_rows_or_ids`, `test_a_question_with_wrong_fields_is_rejected` |
-| [x] | The count after each condition follows the under-10 rule too | `test_a_step_close_to_the_answer_is_hidden`. 546 random questions on the real data: no two shown groups differ by 1 to 9 |
-| [x] | Written answer on several queries that together reveal one person | README, "Several questions that together reveal one person" |
+| [x] | The count after each condition follows the under-10 rule too | `test_a_step_close_to_the_answer_is_hidden`. `tests/long_sessions.py`: 36 hostile sessions on the real data, 0 small groups found |
+| [x] | Written answer on several queries that together reveal one person | README, "Several questions that together reveal one person". Also built and measured: `attack.py`, 0 of 1,200 attacks won |
 | [x] | At least three bad inputs of our own, with the response to each shown | `demo_bad_inputs.py` on the real data: 11 of 11 caught, same answer on both copies |
 | [x] | Bad inputs cover: wrong unit, impossible date, unknown patient, single-person query | `demo_bad_inputs.py`: all four are in the list |
 
@@ -46,9 +46,9 @@ The five headings and their points come from the brief. The brief doesn't say ho
 | [x] | One command runs everything, with the data folder as an option | `run.py --data`, about 30 seconds |
 | [x] | It runs on another folder with the same layout and different patients | `demo_bad_inputs.py` runs it on 160 copied patients. `test_random_data.py` runs it on 30 random folders |
 | [ ] | No patient IDs, answers or paths in the code | Checked before submitting, on the final commit |
-| [x] | A fresh copy works by following the README only | Clean clone, new environment and new key on 27 December: same answer, demo and tests pass. Repeat on the final commit |
+| [x] | A fresh copy works by following the README only | Clean clone, new environment and new key on 27 December, before `attack.py` was added: same answer, demo and tests pass. Repeat on the final commit |
 | [ ] | Small files, plain names, no dead code | For the strict review |
-| [x] | Every data rule has a test, and each test was seen to fail when its rule was broken | `tests/break_rules.py`: 53 of 53 broken rules noticed |
+| [x] | Every data rule has a test, and each test was seen to fail when its rule was broken | `tests/break_rules.py`: 58 of 58 broken rules noticed |
 | [x] | A missing file or column gives a clear message | `test_a_missing_file_is_named`, `test_a_missing_column_is_named` |
 | [ ] | I can explain every file without notes | Yours to do |
 
@@ -56,11 +56,11 @@ The five headings and their points come from the brief. The brief doesn't say ho
 
 | Done | What must be true | Proof |
 |---|---|---|
-| [x] | Each design choice has a reason in `DECISIONS.md` | `DECISIONS.md`, 21 entries |
+| [x] | Each design choice has a reason in `DECISIONS.md` | `DECISIONS.md`, 28 entries |
 | [x] | Ages are worked out before dates shift, with the leap-day example | `test_age_is_worked_out_before_dates_are_shifted` uses the leap-day example |
 | [x] | The count after each condition shows the working without showing a patient | Printed by `run.py` and shown on the page |
 | [x] | Bonus: date shifting, same answer with and without | Real data: same answer from `run.py` with and without `--no-date-shift` |
-| [ ] | Bonus: one feature of our own, and I can say where the idea came from | Built and tested: `test_a_question_too_close_to_an_earlier_one_is_refused`. **You need to say in your own words where the idea came from** |
+| [ ] | Bonus: one feature of our own, and I can say where the idea came from | Attacking our own counts: `attack.py`, `pipeline/guard.py`. **The idea came from AI, so say that, and say in your own words why it matters** |
 
 ## Demo and explanation: 15 points
 
@@ -70,7 +70,7 @@ The five headings and their points come from the brief. The brief doesn't say ho
 | [ ] | The demo shows the bad input tests | |
 | [ ] | The one page covers the design, its limits, what was left out and why | Draft in `ONE_PAGE.md` |
 | [ ] | The AI log says what AI was used for, what it got wrong, and what I changed or rejected | `AI_LOG.md` is kept up to date. **Add what you changed or rejected yourself** |
-| [ ] | The one page fits on one page, in my own words | Draft is 517 words. **Rewrite it in your own words** |
+| [ ] | The one page fits on one page, in my own words | Draft is 557 words. **Rewrite it in your own words** |
 
 ## Points that are easy to lose
 

@@ -13,7 +13,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from check_answer import count_patients
-from pipeline.query import Question, answer, open_store
+from pipeline.query import Question, answer, open_store, start_history
 from run import PROJECT, STORE_NAME, answer_research_question, build_store, same_answer
 
 FILES = ["patients", "conditions", "medications", "observations"]
