@@ -53,3 +53,13 @@ def data_folder(tmp_path):
         return folder
 
     return write
+
+
+@pytest.fixture(autouse=True)
+def test_key(monkeypatch):
+    """Tests never use or create the real secret key."""
+    monkeypatch.setenv("CLINICAL_SECRET_KEY", "key used only by the tests")
+
+
+def pytest_addoption(parser):
+    parser.addoption("--data", help="also run the checks on this data folder")
