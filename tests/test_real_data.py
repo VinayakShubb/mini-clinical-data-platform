@@ -34,11 +34,19 @@ def test_the_full_folder_leaks_nothing_and_both_methods_agree(raw_folder, tmp_pa
             values = store.execute(f"SELECT DISTINCT CAST({name} AS VARCHAR) FROM {table}").fetchall()
             text += "\n" + "\n".join(str(value) for (value,) in values)
 
+    identities = read_identities(raw_folder / "patients.csv")
+    raw_text = (raw_folder / "patients.csv").read_text(encoding="utf-8-sig")
+    # The search must find everything in the raw file, or finding nothing in the output proves nothing.
+    assert values_found(identities, raw_text) == identities
+    assert values_found(identities, text) == set()
+
+
+def read_identities(patients_file):
+    with open(patients_file, encoding="utf-8-sig", newline="") as file:
+        return {row[column] for row in csv.DictReader(file) for column in IDENTITY_COLUMNS if row[column]}
+
+
+def values_found(values, text):
+    """Single words are matched whole, so that a short name isn't found inside a longer word."""
     words = set(re.findall(r"[\w-]+", text))
-    leaks = {column: 0 for column in IDENTITY_COLUMNS}
-    with open(raw_folder / "patients.csv", encoding="utf-8-sig", newline="") as file:
-        for row in csv.DictReader(file):
-            for column in IDENTITY_COLUMNS:
-                value = row[column].strip()
-                leaks[column] += value in words or (" " in value and value in text)
-    assert leaks == {column: 0 for column in IDENTITY_COLUMNS}
+    return {value for value in values if value in words or (re.search(r"[^\w-]", value) and value in text)}

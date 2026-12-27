@@ -1,0 +1,100 @@
+"""Break each rule on purpose in a copy of the project, and check that a test notices.
+
+Usage: python tests/break_rules.py
+"""
+
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+PROJECT = Path(__file__).parent.parent
+COPIES_AT_ONCE = 6
+
+# What is broken, the file, the text to replace, the broken text, and the test file that must fail.
+BREAKS = [
+    ("wrong column count accepted", "pipeline/load.py", "len(values) == len(header)", "len(values) >= len(header)", "load"),
+    ("row numbers start at 1", "pipeline/load.py", "start=2", "start=1", "load"),
+    ("unclosed quote accepted", "pipeline/load.py", "strict=True", "strict=False", "load"),
+    ("spaces kept", "pipeline/load.py", "value.strip()", "value", "load"),
+    ("repeated events kept", "pipeline/clean.py", "WHEN copy_number > 1", "WHEN copy_number > 9", "clean"),
+    ("repeated patients kept as repeats", "pipeline/clean.py", '"patients")} > 1', '"patients")} > 9', "clean"),
+    ("blank patient ID kept", "pipeline/clean.py", "WHEN PATIENT IS NULL THEN 'blank patient ID'\n", "\n", "clean"),
+    ("blank code kept", "pipeline/clean.py", "WHEN CODE IS NULL THEN 'blank code'\n", "\n", "clean"),
+    ("blank start date not named", "pipeline/clean.py", "WHEN {date_column} IS NULL THEN 'blank start date'\n", "\n", "clean"),
+    ("unknown patient kept", "pipeline/clean.py", "WHEN known_patients.Id IS NULL THEN 'unknown patient'\n", "\n", "clean"),
+    ("patient ID used twice", "pipeline/clean.py", "PARTITION BY Id ORDER BY file_row) > 1", "PARTITION BY Id ORDER BY file_row) > 9", "clean"),
+    ("impossible date kept", "pipeline/clean.py", "WHEN calendar_date({date_column}) IS NULL THEN 'impossible or unreadable date'\n", "\n", "clean"),
+    ("other date formats accepted", "pipeline/clean.py", r"'\d{4}-\d{2}-\d{2}([T ].*)?'", "'.*'", "clean"),
+    ("event before birth kept", "pipeline/clean.py", "< birth_date THEN", "< DATE '0001-01-01' THEN", "clean"),
+    ("event on the birthday removed", "pipeline/clean.py", "< birth_date THEN", "<= birth_date THEN", "clean"),
+    ("future event kept", "pipeline/clean.py", "> current_date THEN 'in", "> DATE '9999-01-01' THEN 'in", "clean"),
+    ("future birth date used", "pipeline/clean.py", "calendar_date(BIRTHDATE) <= current_date", "true", "clean"),
+    ("blank result kept", "pipeline/clean.py", "WHEN VALUE IS NULL THEN 'blank result'\n", "\n", "clean"),
+    ("result that is not a number kept", "pipeline/clean.py", "WHEN raw_number IS NULL THEN 'result is not a number'\n", "\n", "clean"),
+    ("blank unit kept", "pipeline/clean.py", "WHEN UNITS IS NULL THEN 'blank unit'\n", "\n", "clean"),
+    ("unknown unit kept", "pipeline/clean.py", "WHEN clean_unit IS NULL THEN 'unknown unit'\n", "\n", "clean"),
+    ("HbA1c of 48 % kept", "pipeline/clean.py", "BETWEEN 2 AND 25", "BETWEEN 2 AND 99", "clean"),
+    ("text results need a unit", "pipeline/clean.py", "WHEN is_text THEN NULL\n", "\n", "clean"),
+    ("rare unit wins", "pipeline/clean.py", "ORDER BY count(*) DESC", "ORDER BY count(*)", "clean"),
+    ("two reasons swapped", "pipeline/clean.py", "WHEN reason IS NOT NULL THEN reason\n                WHEN VALUE IS NULL THEN 'blank result'", "WHEN VALUE IS NULL THEN 'blank result'\n                WHEN reason IS NOT NULL THEN reason", "clean"),
+    ("mmol/mol not converted", "rules/lab_rules.csv", "mmol/mol,,,0.0915,2.15", "mmol/mol,,,1,0", "clean"),
+    ("globulin divided by 10", "rules/lab_rules.csv", "g/L,,10,1,0", "g/L,,10,0.1,0", "clean"),
+    ("combination drug not split", "pipeline/drug_names.py", 'name.split("/")', "[name]", "drug_names"),
+    ("brand only names unknown", "pipeline/drug_names.py", "return ingredients\n", "continue\n", "drug_names"),
+    ("same day counts", "pipeline/query.py", "date > first_date", "date >= first_date", "question"),
+    ("exactly 5.7 counts", "pipeline/query.py", "number > $above", "number >= $above", "question"),
+    ("18th birthday does not count", "pipeline/query.py", "arg_min(age, start_date) >= ?", "arg_min(age, start_date) > ?", "question"),
+    ("age at a later prescription", "pipeline/query.py", "arg_min(age, start_date)", "arg_max(age, start_date)", "question"),
+    ("latest metformin date used", "pipeline/query.py", "min(start_date) AS first_date", "max(start_date) AS first_date", "question"),
+    ("age taken after shifting", "pipeline/privacy.py", "age_on(birth_date, event_date) AS age\n        FROM medications", "age_on(birth_date + shift, event_date + shift) AS age\n        FROM medications", "question"),
+    ("birthday ignored in ages", "pipeline/privacy.py", "THEN 1 ELSE 0 END) END", "THEN 0 ELSE 0 END) END", "question"),
+    ("unknown age becomes 90", "pipeline/privacy.py", "WHEN birth_date IS NOT NULL THEN", "WHEN true THEN", "privacy"),
+    ("ages over 90 stored", "pipeline/privacy.py", "OLDEST_AGE_SHOWN = 90", "OLDEST_AGE_SHOWN = 120", "privacy"),
+    ("real IDs stored", "pipeline/privacy.py", 'return "P" + keyed_hash(key, patient_id)[:16]', "return patient_id", "privacy"),
+    ("plain hash without the key", "pipeline/privacy.py", "hmac.new(key.encode()", "hmac.new(b'none'", "privacy"),
+    ("a shift of 0 days possible", "pipeline/privacy.py", "MOST_DAYS_SHIFTED + 1", "MOST_DAYS_SHIFTED", "privacy"),
+    ("rare text shown", "pipeline/privacy.py", "coalesce(common_answers.VALUE, 'hidden')", "observation.VALUE", "privacy"),
+    ("one patient makes a text common", "pipeline/privacy.py", "GROUP BY CODE, VALUE HAVING count(DISTINCT PATIENT)", "GROUP BY CODE, VALUE HAVING 9 + count(DISTINCT PATIENT)", "privacy"),
+    ("free text gender stored", "pipeline/privacy.py", "CASE WHEN GENDER IN ('F', 'M') THEN GENDER END", "GENDER", "privacy"),
+    ("rare illness named", "pipeline/privacy.py", "GROUP BY CODE HAVING count(DISTINCT PATIENT) >= {SMALLEST_GROUP}\n        UNION ALL\n        SELECT 'lab'", "GROUP BY CODE\n        UNION ALL\n        SELECT 'lab'", "privacy"),
+    ("file order kept", "pipeline/privacy.py", "ORDER BY made_up_id\n", "ORDER BY file_row\n", "privacy"),
+    ("STOP before START kept", "pipeline/privacy.py", "calendar_date(STOP) >= event_date THEN calendar_date(STOP) + shift END AS stop_date,\n            age_on(birth_date, event_date) AS age\n        FROM conditions", "true THEN calendar_date(STOP) + shift END AS stop_date,\n            age_on(birth_date, event_date) AS age\n        FROM conditions", "privacy"),
+    ("missing rows not noticed", "pipeline/report.py", 'total["read"] != total["kept"] + total["removed"]', "False", "privacy"),
+    ("groups of 9 shown", "pipeline/query.py", "if len(group) < SMALLEST_GROUP", "if len(group) < SMALLEST_GROUP - 1", "query"),
+    ("groups of 10 refused", "pipeline/query.py", "if len(group) < SMALLEST_GROUP", "if len(group) <= SMALLEST_GROUP", "query"),
+    ("similar question allowed", "pipeline/query.py", "len(group ^ shown) >= SMALLEST_GROUP", "True", "query"),
+    ("patient_id field accepted", "pipeline/query.py", 'extra="forbid"', 'extra="ignore"', "query"),
+]
+
+
+def notices(name, file, right, wrong, test):
+    with tempfile.TemporaryDirectory() as folder:
+        copy = Path(folder) / "project"
+        shutil.copytree(PROJECT, copy, ignore=shutil.ignore_patterns(".*", "output", "secret", "__pycache__"))
+        source = (copy / file).read_text(encoding="utf-8")
+        if source.count(right) == 0:
+            return f"OUT OF DATE  {name}: the text to replace is not in {file}"
+        (copy / file).write_text(source.replace(right, wrong), encoding="utf-8")
+        run = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", f"tests/test_{test}.py"],
+                             cwd=copy, capture_output=True, text=True)
+    # Exit code 1 means a test failed. Any other code means the tests could not run at all.
+    failed_test = next((line for line in run.stdout.splitlines() if line.startswith("FAILED")), "")
+    if run.returncode == 1 and failed_test:
+        return f"noticed      {name}: {failed_test.split('::')[1].split(' - ')[0]}"
+    return f"NOT NOTICED  {name}"
+
+
+def main():
+    with ThreadPoolExecutor(COPIES_AT_ONCE) as copies:
+        outcomes = list(copies.map(lambda rule: notices(*rule), BREAKS))
+    print("\n".join(outcomes))
+    unnoticed = [outcome for outcome in outcomes if not outcome.startswith("noticed")]
+    print(f"\n{len(outcomes) - len(unnoticed)} of {len(outcomes)} broken rules noticed by a test.")
+    sys.exit(1 if unnoticed else 0)
+
+
+if __name__ == "__main__":
+    main()

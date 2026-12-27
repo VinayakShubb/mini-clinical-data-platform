@@ -67,7 +67,11 @@ def test_a_patient_id_used_twice_keeps_the_first_person(clean):
     assert staging.execute("SELECT birth_date FROM known_patients").fetchall() == [(date(1960, 1, 1),)]
 
 
-@pytest.mark.parametrize("written", ["2010-02-30", "2010-13-01", "03/04/2019", "2011-02-29T08:00:00Z", "20100310", "soon"])
+@pytest.mark.parametrize(
+    "written",
+    ["2010-02-30", "2010-13-01", "03/04/2019", "2010/03/10", "2010-3-10", "2010-03-10x", "2011-02-29T08:00:00Z",
+     "20100310", "soon"],
+)
 def test_an_impossible_or_unreadable_date_is_removed(clean, written):
     staging = clean(patients=[patient("a")], medications=[metformin("a", START=written)])
     assert reasons(staging, "medications") == ["impossible or unreadable date"]
