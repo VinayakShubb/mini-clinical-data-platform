@@ -1,0 +1,15 @@
+# data, results and secrets stay on this laptop
+*.csv
+!rules/*.csv
+*.duckdb
+*.duckdb.wal
+output/
+secret/
+.env
+
+.venv/
+__pycache__/
+.pytest_cache/
+
+# practice notes, not part of the submission
+LIVE_CALL.md
