@@ -1,0 +1,14 @@
+code,test,unit,at_least,below,multiply_by,add_on,clean_unit,why
+4548-4,HbA1c,%,,,1,0,%,already in percent
+4548-4,HbA1c,mmol/mol,,,0.0915,2.15,%,standard conversion between the two HbA1c units
+10834-0,Globulin,g/dL,,,1,0,g/dL,already in g/dL
+10834-0,Globulin,g/L,,10,1,0,g/dL,2 to 3.5 is a normal g/dL value and impossible in g/L so the label is wrong
+10834-0,Globulin,g/L,10,,0.1,0,g/dL,a real g/L value
+33914-3,eGFR,mL/min/{1.73_m2},,,1,0,mL/min/{1.73_m2},already in this unit
+33914-3,eGFR,mL/min,,,1,0,mL/min/{1.73_m2},the lab code itself is defined per 1.73 m2
+1742-6,ALT,U/L,,,1,0,U/L,already in U/L
+1742-6,ALT,[iU]/L,,,1,0,U/L,another spelling of U/L
+1920-8,AST,U/L,,,1,0,U/L,already in U/L
+1920-8,AST,[iU]/L,,,1,0,U/L,another spelling of U/L
+6768-6,Alkaline phosphatase,U/L,,,1,0,U/L,already in U/L
+6768-6,Alkaline phosphatase,[iU]/L,,,1,0,U/L,another spelling of U/L
