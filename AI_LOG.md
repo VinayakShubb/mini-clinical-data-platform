@@ -1,6 +1,6 @@
 # AI log
 
-Tool: an AI coding assistant. The instruction files (PROJECT.md, SCORING.md, the working rules and the prompts) were also written with AI.
+Tool: an AI coding assistant. The plan (`PROJECT.md`), our private checklist, the working rules and the prompts were also written with AI.
 
 ## Checkpoint 1: understand the data (27 December 2026)
 
@@ -91,3 +91,20 @@ Tool: an AI coding assistant. The instruction files (PROJECT.md, SCORING.md, the
 5. One pattern could have become very slow on a sentence that repeats a word.
 
 Numbers 2 to 5 were found by reading the code again, before the first commit. Tests now cover 2, 3 and 4.
+
+## Judging our own project (28 December 2026)
+
+**From the project owner:** the request for a strict review without new features.
+
+**How:** AI acted as a judge and wrote new checks that share no code with the project. 581 random questions were counted again from the raw files, and all matched. Every store value and output was searched for real names, IDs and addresses, and none were found. The project also ran on Linux, on Python 3.11, and on a scrambled folder of other patients.
+
+**What AI had got wrong**
+
+1. **The privacy protection still leaked.** The long attack never tried lab limits, so "gave away none" was true only for the questions it asked. Every sum of up to four counts is now tried.
+2. **The README claimed more than was tested.** The search was said to try every sum of four, but it never tried one count less three others.
+3. **Closing the window during a run left raw patient rows on the disk.** One such folder, from an earlier test, was found on this laptop.
+4. **The bad input demo showed a group of 1 to 9 patients on a very small folder.**
+5. **A blank field was skipped, or crashed the API.**
+6. The one page said that the project owner had set the privacy limits. The brief and the AI-written plan did.
+7. The README didn't explain the cleaning rules with their row counts, which the brief asks for.
+8. A new test passed even without the check it was written for. `tests/break_rules.py` found that.

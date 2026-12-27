@@ -2,7 +2,7 @@
 
 Usage: python tests/long_sessions.py [first seed]
 
-Each session asks 100 questions that crowd around a few drugs and illnesses. Then a separate search, which shares no
+Each session asks 100 questions that crowd around a few drugs, illnesses and lab limits. Then a separate search, which shares no
 code with the protection, adds and subtracts up to four of the counts shown in every possible way.
 """
 
@@ -30,6 +30,11 @@ def ask_hostile_questions(store, chance):
         GROUP BY ingredient ORDER BY count(DISTINCT patient) DESC, ingredient LIMIT 4""").fetchall()]
     illnesses = [row[0] for row in store.execute(
         "SELECT code FROM conditions GROUP BY code ORDER BY count(DISTINCT patient) DESC, code LIMIT 4").fetchall()]
+    labs = [row[0] for row in store.execute(
+        "SELECT code FROM observations WHERE number IS NOT NULL "
+        "GROUP BY code ORDER BY count(DISTINCT patient) DESC, code LIMIT 4").fetchall()]
+    results = {lab: store.execute("SELECT DISTINCT number FROM observations WHERE code = ? ORDER BY number", [lab]).fetchall()
+               for lab in labs}
     history = start_history(store)
     under_10_only = {everyone(store)}
     for _ in range(QUESTIONS):
@@ -38,6 +43,9 @@ def ask_hostile_questions(store, chance):
             fields["diagnosis"] = chance.choice(illnesses)
         if chance.random() < 0.35:
             fields["gender"] = chance.choice("FM")
+        if chance.random() < 0.3:
+            fields["lab"] = chance.choice(labs)
+            fields[chance.choice(["lab_above", "lab_below"])] = chance.choice(results[fields["lab"]])[0]
         question = Question(**fields)
         answer(store, question, history)
         under_10_only |= {group for _, group in groups_after_each_condition(store, question) if len(group) > SMALL}
@@ -45,9 +53,13 @@ def ask_hostile_questions(store, chance):
 
 
 def small_groups_found(groups):
-    """Every different group of 1 to 9 patients left by a + b - c - d, where any of the four may be missing."""
+    """Every different group of 1 to 9 patients left by a + b - c - d or a - b - c - d. Any of the four may be missing."""
     positions = {patient: position for position, patient in enumerate(frozenset().union(*groups))}
     masks = [0] + [sum(1 << positions[patient] for patient in group) for group in groups]
+    return len(two_against_two(masks) | one_against_three(masks))
+
+
+def two_against_two(masks):
     pairs = sorted((a.bit_count() + b.bit_count(), a, b) for a, b in itertools.combinations(masks, 2))
     sizes = [size for size, _, _ in pairs]
     found = set()
@@ -57,7 +69,22 @@ def small_groups_found(groups):
             left = (a ^ b ^ c ^ d) | ((a & b) ^ (c & d))
             if 0 < left.bit_count() <= SMALL:
                 found.add(left)
-    return len(found)
+    return found
+
+
+def one_against_three(masks):
+    """Three groups that hardly overlap, inside one other group that they almost fill."""
+    found = set()
+    for whole in masks:
+        parts = [part for part in masks if part != whole and (part & ~whole).bit_count() <= SMALL]
+        for b, c in itertools.combinations(parts, 2):
+            if (b & c).bit_count() > SMALL:
+                continue
+            for d in parts:
+                left = (whole ^ b ^ c ^ d) | (b & c) | (b & d) | (c & d)
+                if 0 < left.bit_count() <= SMALL:
+                    found.add(left)
+    return found
 
 
 def run_session(seed):

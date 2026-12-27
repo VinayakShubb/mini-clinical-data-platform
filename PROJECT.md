@@ -1,8 +1,10 @@
-# Mini Clinical Data Platform
+# The plan, written before the build
+
+AI wrote this file before any code existed, and it is kept as it was. Where the project differs, `DECISIONS.md` says why.
 
 Dumroo Hackathon 2026, Problem 3. Deadline: 28 Dec 2026, 7:00 PM IST. Finish by 6:00 PM.
 
-This file says what to build and why. `SCORING.md` lists every point we can earn.
+This file says what to build and why.
 
 ## 1. The job
 

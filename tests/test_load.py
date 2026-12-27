@@ -1,8 +1,13 @@
+import os
+import tempfile
+import time
+from pathlib import Path
+
 import duckdb
 import pytest
 from conftest import metformin, patient
 
-from pipeline.load import load_files
+from pipeline.load import AN_HOUR, load_files, raw_rows_folder
 
 
 @pytest.fixture
@@ -97,3 +102,14 @@ def test_no_copy_of_the_raw_data_is_left_behind(staging, data_folder, tmp_path):
     working_folder.mkdir()
     load_files(staging, data_folder(patients=[patient("a")]), working_folder)
     assert list(working_folder.iterdir()) == []
+
+
+def test_raw_rows_left_by_a_run_that_was_killed_are_deleted_by_the_next_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    left_behind, still_busy = Path(raw_rows_folder().name), raw_rows_folder()
+    left_behind.mkdir(exist_ok=True)
+    (left_behind / "staging.duckdb").write_text("raw rows", encoding="utf-8")
+    long_ago = time.time() - AN_HOUR - 1
+    os.utime(left_behind, (long_ago, long_ago))
+    with raw_rows_folder() as folder:
+        assert {path.name for path in tmp_path.iterdir()} == {Path(folder).name, Path(still_busy.name).name}

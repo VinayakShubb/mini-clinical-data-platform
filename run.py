@@ -6,7 +6,6 @@ Usage: python run.py --data "path\\to\\folder"
 import argparse
 import shutil
 import sys
-import tempfile
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -14,7 +13,7 @@ import duckdb
 
 from check_answer import count_patients
 from pipeline.clean import clean_files
-from pipeline.load import load_files
+from pipeline.load import load_files, raw_rows_folder
 from pipeline.privacy import SMALLEST_GROUP, read_or_create_key, write_clean_store
 from pipeline.query import Question, answer, open_store, start_history
 from pipeline.report import answer_as_text, check_totals, count_rows, count_rules, write_report, write_row_files
@@ -33,7 +32,7 @@ def build_store(data_folder, output_folder, shift_dates=True):
         (output_folder / name).unlink(missing_ok=True)
     key = read_or_create_key(PROJECT / "secret")
     # The raw rows live only in this temporary folder, which is deleted even after an error.
-    with tempfile.TemporaryDirectory() as temporary_folder:
+    with raw_rows_folder() as temporary_folder:
         temporary_folder = Path(temporary_folder)
         new_store = temporary_folder / STORE_NAME
         with duckdb.connect(str(temporary_folder / "staging.duckdb")) as staging:

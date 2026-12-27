@@ -4,10 +4,11 @@ Usage: python profile_data.py --data "path\\to\\folder"
 """
 
 import argparse
-import tempfile
 from pathlib import Path
 
 import duckdb
+
+from pipeline.load import raw_rows_folder
 
 FILES = ["patients", "conditions", "medications", "observations"]
 
@@ -220,7 +221,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--data", type=Path, required=True)
     data_folder = parser.parse_args().data
-    with tempfile.TemporaryDirectory() as temporary_folder:
+    with raw_rows_folder() as temporary_folder:
         with duckdb.connect(str(Path(temporary_folder) / "profile.duckdb")) as connection:
             connection.execute("SET memory_limit = '2GB'")
             load_as_text(connection, data_folder)

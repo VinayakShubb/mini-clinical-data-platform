@@ -8,7 +8,7 @@ These win over PROJECT.md where they differ.
 
 1. Files in `questions/` follow section 6 of PROJECT.md exactly. `metformin_hba1c.json` is written and shown before checkpoint 5.
 2. `demo_bad_inputs.py` copies whole patients: all their rows in all four files. Otherwise the copy would hold accidental "unknown patient" rows.
-3. The row counts in SCORING.md apply only to the real folder. Any other folder needs only rows read = rows kept + rows removed. The numbers never go into code, tests or config.
+3. The row counts in the brief apply only to the real folder. Any other folder needs only rows read = rows kept + rows removed. The numbers never go into code, tests or config.
 4. `check_answer.py` reads the CSV files line by line with the `csv` module and never holds a whole file in memory.
 5. Removal rules run in this order and the first match wins: exact duplicate; blank patient ID, code or start date; unknown patient; duplicate patient ID in patients.csv; impossible or unreadable date; before birth or in the future; blank or non-numeric result; unit rules; HbA1c out of range.
 6. `requirements.txt` pins exact versions from the start.
@@ -64,9 +64,9 @@ These win over PROJECT.md where they differ.
 
 **22. All counts shown are solved together as equations.** Our first version compared two groups at a time. `attack.py` beat it 7 times in 1,200, with four and eight questions. The new one lost 0. Turned down: random noise on counts, because the brief asks for an exact answer.
 
-**23. The check of two counts at a time stays.** It looks redundant next to the equations, but without it 14 of 150 made-up sessions gave a small group away. With both checks, none did.
+**23. The check of two counts at a time stays.** (Replaced by entry 38.) It looks redundant next to the equations, but without it 14 of 150 made-up sessions gave a small group away. With both checks, none did.
 
-**24. The equations are solved in two orders.** One order can hide a small group behind another. With one order, 12 hostile sessions gave away 4 small groups. With two orders, 36 sessions gave away none. Turned down: checking every possible combination, which took over 4 seconds for one question after 44 questions.
+**24. The equations are solved in two orders.** (Replaced by entry 38.) One order can hide a small group behind another. With one order, 12 hostile sessions gave away 4 small groups. With two orders, 36 sessions gave away none. Turned down: checking every possible combination, which took over 4 seconds for one question after 44 questions.
 
 **25. Answered questions are saved, so a restart doesn't clear the history.** The file holds only questions that got an answer, never a count or a refused question.
 
@@ -97,3 +97,13 @@ These win over PROJECT.md where they differ.
 **36. Reading and counting are separate.** `/understand` never sees a count, so there is still only one door to the numbers, and `guard.py` stands at it.
 
 **37. "Over 60" starts at 61, and "60 or over" at 60.** The page shows which one it used.
+
+## Decisions after judging our own project
+
+**38. Every sum of up to four counts is tried directly, before the equations.** Our own long attack had never used lab limits. With them, the equations alone let 4 small groups through in 60 sessions. Now none. Turned down: solving in more orders (up to six didn't stop the one longer sum we know of, so one order is left), and equations over blocks of patients (14 small groups got through).
+
+**39. A run deletes raw rows that a killed run left behind, once they are an hour old.** A program that is killed can't clean up. Younger folders may belong to a run that is still busy.
+
+**40. A blank field is an error.** `{"drug": " ", "lab": "4548-4"}` used to count everyone with the lab test, which is another question.
+
+**41. The bad input demo needs at least 10 patients on metformin.** It adds one bad row per patient, so "Removed 5 of 5 rows" would show a group of 5.

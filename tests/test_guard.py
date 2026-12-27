@@ -6,7 +6,7 @@ import random
 import pytest
 from long_sessions import small_groups_found
 
-from pipeline.guard import new_history, try_to_show
+from pipeline.guard import a_sum_of_four_leaves_a_few, as_sum, new_history, remember_sums, try_to_show
 
 
 def group(*ranges):
@@ -39,9 +39,9 @@ def test_four_counts_that_leave_a_few_patients_are_not_all_shown():
 def test_a_refused_group_changes_nothing():
     history = new_history(group((0, 100)))
     try_to_show(group((0, 50)), history)
-    before = (set(history["groups"]), list(history["equations"]))
+    before = (set(history["groups"]), dict(history["equations"]), list(history["sums_of_two"]))
     assert not try_to_show(group((0, 48)), history)
-    assert (history["groups"], history["equations"]) == before
+    assert (history["groups"], history["equations"], history["sums_of_two"]) == before
 
 
 def test_a_count_that_can_already_be_worked_out_is_shown():
@@ -71,20 +71,35 @@ def test_no_eight_counts_give_away_one_corner_of_three_overlapping_groups(seed):
     assert not all([try_to_show(question, history) for question in questions])
 
 
-# Sessions 16 and 39 leak without the check of two counts at a time, and 73, 78 and 97 when solved in one order only.
-@pytest.mark.parametrize("seed", [0, 1, 2, 3, 4, 16, 39, 73, 78, 97])
+@pytest.mark.parametrize("last", range(4))
+def test_one_count_less_three_others_is_tried_whichever_is_asked_last(last):
+    """The equations would catch this too, so the check is called by itself."""
+    counts = [group((0, 100)), group((0, 30)), group((30, 60)), group((60, 95))]
+    history = new_history(group((0, 1000)))
+    for shown in counts[:last] + counts[last + 1:]:
+        remember_sums(as_sum(shown, history), history)
+    assert a_sum_of_four_leaves_a_few(as_sum(counts[last], history), history)
+
+
+# These sessions all beat our second version, which solved the equations but didn't try the sums of four.
+@pytest.mark.parametrize("seed", [7, 9, 16, 24, 36, 48, 51, 73, 86, 99])
 def test_a_separate_search_finds_nothing_after_a_hostile_session(seed):
-    """Sixty questions about 400 people, each narrowed by age, by gender or by one of three illnesses."""
+    """Ninety questions about 400 people, each narrowed by age, by two illnesses or by a lab limit."""
     chance = random.Random(seed)
     people = range(400)
     age = {person: chance.randint(20, 80) for person in people}
-    traits = [frozenset(chance.sample(people, chance.randint(60, 200))) for _ in range(4)]
+    result = {person: chance.randint(0, 100) for person in people}
+    illnesses = [frozenset(chance.sample(people, chance.randint(60, 200))) for _ in range(2)]
     history = new_history(frozenset(people))
-    for _ in range(60):
-        limit = chance.randint(20, 75)
-        asked = frozenset(person for person in people if age[person] >= limit)
-        for trait in chance.sample(traits, chance.randint(0, 2)):
-            asked &= trait
+    for _ in range(90):
+        youngest = chance.randint(20, 75)
+        asked = frozenset(person for person in people if age[person] >= youngest)
+        for illness in chance.sample(illnesses, chance.randint(0, 2)):
+            asked &= illness
+        if chance.random() < 0.5:
+            limit = chance.randint(5, 95)
+            above = chance.random() < 0.5
+            asked &= frozenset(person for person in people if (result[person] > limit if above else result[person] < limit))
         try_to_show(asked, history)
     assert len(history["groups"]) > 20
     assert small_groups_found(history["groups"]) == 0

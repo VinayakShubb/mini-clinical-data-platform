@@ -1,7 +1,15 @@
 """Read the four CSV files as text into the staging database and number every row."""
 
 import csv
+import shutil
 import sys
+import tempfile
+import time
+from contextlib import suppress
+from pathlib import Path
+
+RAW_FOLDER = "clinical-raw-rows-"
+AN_HOUR = 3600
 
 # Only these columns are needed. Extra columns are allowed and never reach the clean store.
 NEEDED_COLUMNS = {
@@ -10,6 +18,16 @@ NEEDED_COLUMNS = {
     "medications": ["START", "STOP", "PATIENT", "CODE", "DESCRIPTION"],
     "observations": ["DATE", "PATIENT", "CODE", "DESCRIPTION", "VALUE", "UNITS", "TYPE"],
 }
+
+
+def raw_rows_folder():
+    """A temporary folder that deletes itself. A run that was killed can't do that, so the next run cleans up after it."""
+    for folder in Path(tempfile.gettempdir()).glob(f"{RAW_FOLDER}*"):
+        with suppress(FileNotFoundError):  # Another run can delete it first.
+            # A younger folder may belong to a run that is still busy.
+            if folder.stat().st_mtime < time.time() - AN_HOUR:
+                shutil.rmtree(folder, ignore_errors=True)
+    return tempfile.TemporaryDirectory(prefix=RAW_FOLDER)
 
 
 def load_files(staging, data_folder, temporary_folder):

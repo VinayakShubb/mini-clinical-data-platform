@@ -1,10 +1,10 @@
 """Answer one question with a count of patients, or refuse it."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 import duckdb
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from pipeline.guard import new_history, try_to_show
 from pipeline.privacy import OLDEST_AGE_SHOWN, SMALLEST_GROUP
@@ -13,17 +13,20 @@ from pipeline.privacy import OLDEST_AGE_SHOWN, SMALLEST_GROUP
 REFUSAL = f"Refused: fewer than {SMALLEST_GROUP} patients, or it would give away a small group together with earlier counts."
 HIDDEN = "hidden"
 
+# A blank value is rejected. Skipping it would answer another question than the one that was asked.
+NotBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
 
 class Question(BaseModel):
     """Every field narrows the group. Fields not listed here, such as patient_id, are rejected."""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    diagnosis: str | None = Field(None, description="SNOMED code, for example 44054006")
-    drug: str | None = Field(None, description="Generic name, for example metformin")
+    diagnosis: NotBlank | None = Field(None, description="SNOMED code, for example 44054006")
+    drug: NotBlank | None = Field(None, description="Generic name, for example metformin")
     min_age_at_first_drug: int | None = Field(None, ge=0, le=OLDEST_AGE_SHOWN)
     gender: Literal["F", "M"] | None = None
-    lab: str | None = Field(None, description="LOINC code, for example 4548-4")
+    lab: NotBlank | None = Field(None, description="LOINC code, for example 4548-4")
     lab_above: float | None = None
     lab_below: float | None = None
     lab_after_first_drug: bool = False
@@ -55,7 +58,7 @@ def everyone(store):
 
 def groups_after_each_condition(store, question):
     """The patients left after each condition, in order. Each group sits inside the one before it."""
-    drug = question.drug.strip().lower() if question.drug else None
+    drug = question.drug.lower() if question.drug else None
     conditions = []
     if question.diagnosis:
         conditions.append((f"diagnosis {with_name(store, question.diagnosis)}", patients_with(

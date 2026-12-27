@@ -104,7 +104,7 @@ def test_the_chosen_folder_is_also_tested_and_attacked(choose, data_folder):
 def test_a_folder_too_small_to_test_is_explained(choose, data_folder):
     assert choose([], folder=data_folder(patients=[patient(name) for name in names(0, 30)]))["ready"]
     bad_inputs, attacks = choose.client.post("/test-folder").json()["problems"]
-    assert "need a patient on metformin" in bad_inputs and "nothing to attack" in attacks
+    assert "need at least 10 patients on metformin" in bad_inputs and "nothing to attack" in attacks
     results = choose.client.get("/results").json()
     assert results["bad_inputs"] is results["attack"] is None
 

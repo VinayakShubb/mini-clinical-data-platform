@@ -61,6 +61,10 @@ def test_a_small_group_and_an_empty_one_get_the_same_reply(client):
         '{"lab": "4548-4", "lab_above": 1e999}',
         '{"lab": "4548-4", "lab_above": "high"}',
         '{"drug": ["metformin"]}',
+        '{"drug": " "}',
+        '{"drug": " ", "lab": "4548-4"}',
+        '{"diagnosis": "", "drug": "metformin"}',
+        '{"lab": "\\ud800"}',
     ],
 )
 def test_a_question_with_wrong_fields_is_rejected(client, body):

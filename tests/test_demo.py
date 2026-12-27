@@ -1,6 +1,7 @@
 import json
 import sys
 
+import pytest
 from conftest import diabetes, hba1c, metformin, patient
 
 import demo_bad_inputs
@@ -22,3 +23,23 @@ def test_the_demo_catches_every_bad_input_in_another_folder(data_folder, tmp_pat
     results = json.loads((tmp_path / "output" / "bad_inputs.json").read_text(encoding="utf-8"))
     assert results["answer_clean_copy"] == results["answer_bad_copy"] == 30
     assert all(outcome["caught"] for outcome in results["outcomes"])
+
+
+@pytest.mark.parametrize("on_metformin, shown", [(9, False), (10, True)])
+def test_the_demo_never_shows_a_group_of_1_to_9_patients(data_folder, tmp_path, monkeypatch, capsys, on_metformin, shown):
+    names = [f"patient {number}" for number in range(on_metformin + 7)]
+    folder = data_folder(
+        patients=[patient(name) for name in names],
+        conditions=[diabetes(name) for name in names],
+        medications=[metformin(name) for name in names[:on_metformin]],
+        observations=[hba1c(name) for name in names[:8]],
+    )
+    monkeypatch.setattr(sys, "argv", ["demo_bad_inputs.py", "--data", str(folder), "--output", str(tmp_path / "output")])
+    if not shown:
+        with pytest.raises(SystemExit, match="need at least 10 patients on metformin"):
+            demo_bad_inputs.main()
+        return
+    demo_bad_inputs.main()
+    printed = capsys.readouterr().out
+    assert "Copied 10 metformin patients and hidden others" in printed
+    assert "Answer on the clean copy: fewer than 10. Answer on the copy with bad rows: fewer than 10." in printed

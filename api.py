@@ -107,7 +107,7 @@ class Sentence(BaseModel):
 
 @app.post("/understand")
 def read_sentence(sentence: Sentence):
-    """Turn typed words into a question for /count. This address never counts anyone, and nothing typed is saved."""
+    """Turn typed words into a question for /count. This address never counts anyone, and the sentence is not saved."""
     with one_at_a_time:
         check_there_is_a_store()
         return understand(app.state.store, sentence.text, sentence.previous)

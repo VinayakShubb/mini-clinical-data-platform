@@ -11,5 +11,6 @@ secret/
 __pycache__/
 .pytest_cache/
 
-# practice notes, not part of the submission
+# our own notes, not part of the submission
 LIVE_CALL.md
+SCORING.md

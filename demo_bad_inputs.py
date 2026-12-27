@@ -7,13 +7,15 @@ import argparse
 import csv
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 from pydantic import ValidationError
 
 from check_answer import count_patients
+from pipeline.load import raw_rows_folder
+from pipeline.privacy import SMALLEST_GROUP
 from pipeline.query import Question, answer, open_store, start_history
+from pipeline.report import hide_small
 from run import PROJECT, STORE_NAME, answer_research_question, build_store, same_answer
 
 FILES = ["patients", "conditions", "medications", "observations"]
@@ -58,7 +60,7 @@ def example_row(folder, file, column, text):
     for row in rows:
         if text in row[header.index(column)].lower():
             return dict(zip(header, row))
-    sys.exit(f"The bad input tests need a patient on metformin with a row for {text} in {file}.csv. This folder has none.")
+    sys.exit(f"The bad input tests need a patient with a row for {text} in {file}.csv. This folder has none.")
 
 
 def bad_inputs(folder, patient_ids):
@@ -151,9 +153,12 @@ def main():
     arguments = parser.parse_args()
 
     # Both copies hold raw rows, so they live in a temporary folder that is deleted at the end.
-    with tempfile.TemporaryDirectory() as temporary_folder:
+    with raw_rows_folder() as temporary_folder:
         good, bad = Path(temporary_folder) / "good", Path(temporary_folder) / "bad"
         on_metformin, others = choose_patients(arguments.data)
+        # Each of them gets one bad row of every kind, so the numbers of rows below would show a smaller group.
+        if len(on_metformin) < SMALLEST_GROUP:
+            sys.exit(f"The bad input tests need at least {SMALLEST_GROUP} patients on metformin. This folder has fewer.")
         copy_patients(arguments.data, {*on_metformin, *others}, [good, bad])
         inputs = bad_inputs(good, on_metformin)
         row_numbers = add_bad_rows(bad, inputs)
@@ -163,11 +168,11 @@ def main():
             result = answer_research_question(folder / "output" / STORE_NAME)
             if not same_answer(result, count_patients(folder)):
                 sys.exit(f"The two methods disagree on the {folder.name} copy.")
-            answers.append(result["count"])
+            answers.append(result["count"] or f"fewer than {SMALLEST_GROUP}")
         removed = read_removed_rows(bad / "output")
         outcomes = show_bad_rows(inputs, row_numbers, removed) + show_bad_questions(bad / "output" / STORE_NAME)
 
-    print(f"Copied {len(on_metformin)} metformin patients and {len(others)} others, with all their rows.\n")
+    print(f"Copied {len(on_metformin)} metformin patients and {hide_small(len(others))} others, with all their rows.\n")
     for outcome in outcomes:
         print(f"{'caught' if outcome['caught'] else 'MISSED'}  {outcome['input']}\n        {outcome['response']}")
     print(f"\nAnswer on the clean copy: {answers[0]}. Answer on the copy with bad rows: {answers[1]}.")

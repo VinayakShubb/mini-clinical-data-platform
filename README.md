@@ -4,12 +4,14 @@ Turns four raw patient CSV files into one clean, private dataset, and answers re
 
 ## Set up
 
-You need Python 3.12 and the four files: `patients.csv`, `conditions.csv`, `medications.csv` and `observations.csv`. In PowerShell, from this folder:
+You need Python 3.12 (3.11 works too) and the four files: `patients.csv`, `conditions.csv`, `medications.csv` and `observations.csv`. In PowerShell, from this folder:
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
+
+On Linux or a Mac, use `python3 -m venv .venv`, and write `.venv/bin/python` wherever this page says `.venv\Scripts\python`. Tested on Windows 11 and Ubuntu 24.04, not on a Mac.
 
 ## Run everything
 
@@ -36,6 +38,37 @@ Any folder with the same four files works. Extra columns are ignored.
 | `results.json` | the answer and the report, with counts of 1 to 9 hidden | the page |
 | `bad_inputs.json`, `attack.json` | results of the two demos below | the page |
 | `questions_answered.jsonl` | the questions the API has answered, never the counts | the API |
+
+## Cleaning rules
+
+Every row that is removed gets one reason: the first rule in this list that it breaks. The counts are from the given data. `report.md` lists every rule for every file.
+
+| Rule | What happens | Why | Rows |
+|---|---|---|---|
+| Wrong number of columns | removed | its values can't be matched to columns | 0 |
+| Same as an earlier row in every column | removed | one event exported twice is still one event | 1,249 |
+| Blank patient ID, code or start date | removed | can't be linked to a person or a day | 0 |
+| Patient not in `patients.csv` | removed | the person and their age are unknown | 0 |
+| Patient ID used twice in `patients.csv` | first one kept | one person must not count twice | 0 |
+| Impossible date, or not year-month-day | removed | 03/04/2019 could be March or April, and we don't guess | 0 |
+| Before birth or in the future | removed | it can't have happened | 0 |
+| Blank result, or text where a number belongs | removed | there is no measurement | 0 |
+| Blank unit, or one we have no rule for | removed | a guess could turn a normal result into a high one | 0 |
+| HbA1c outside 2 to 25 % | removed | 48 labelled % is almost surely 48 mmol/mol | 0 |
+| Timestamp | cut to its date | the brief says to use the dates as written | 1,850,370 |
+| Drug name | replaced by its generic ingredients | brands and strengths hide that two drugs are the same | 371,210 |
+| Wrong or differently spelled unit label | label corrected, number kept | see "Lab codes with more than one unit" in [DATA_NOTES.md](DATA_NOTES.md) | 27,443 |
+| Known other unit, such as HbA1c in mmol/mol | converted | one unit per lab test | 0 |
+| STOP before START | STOP left blank, row kept | START is still good | 70 |
+| Text that fewer than 10 patients share | text hidden, row kept | free text can hold a name | 2,233 |
+| Birth date blank or impossible | age unknown, patient kept | they still count in questions without an age | 0 |
+| Age 90 or over | stored as 90 | very old patients are easy to recognise | 267,402 |
+
+Blank STOP dates are normal: the illness or the drug continues. Rows that share patient, date and code but differ elsewhere are kept, because we can't tell which one is wrong.
+
+The unit rules are in `rules/lab_rules.csv`, and the brand names in `rules/known_drug_names.csv`. A lab test without a rule keeps the unit it uses most often in that folder.
+
+The given data breaks few rules, so it can't show that they work. `demo_bad_inputs.py` and the tests do that.
 
 ## Other commands
 
@@ -68,7 +101,7 @@ Run `demo_bad_inputs.py` and `attack.py` before `api.py` to see their results on
 | `lab_above`, `lab_below` | limits for one result, not included themselves |
 | `lab_after_first_drug` | `true` if the test must be on a later day than the first date of the drug |
 
-**Or type it.** The page has a box for questions such as "women with type 2 diabetes on metformin", and then "only 60 or older". `POST /understand` turns the words into the fields above, and `/count` answers under the same protection. No AI is used and nothing typed is saved.
+**Or type it.** The page has a box for questions such as "women with type 2 diabetes on metformin", and then "only 60 or older". `POST /understand` turns the words into the fields above, and `/count` answers under the same protection. No AI is used, and the typed sentence is not saved.
 
 - It shows how it read the sentence, next to the count.
 - Every word must be understood. "Patients without diabetes" is not answered, because skipping "without" would count the opposite group.
@@ -84,7 +117,7 @@ http://127.0.0.1:8000/docs has a form for trying it. That form needs an internet
 four CSV files
    |  load.py        read as text, number every row
    v
-staging database     temporary, deleted at the end
+staging database     temporary, deleted when the run ends
    |  clean.py       one reason per removed row, one unit per lab test
    |  drug_names.py  generic ingredients
    |  privacy.py     made-up IDs, ages, shifted dates
@@ -92,7 +125,7 @@ staging database     temporary, deleted at the end
 clean store
    |  query.py       counts only
    |  guard.py       refuses small groups, and counts that would give one away
-   |  understand.py  turns typed words into a question
+   |  understand.py  turns typed words into a question, with number_words.py
    v
 run.py, ask.py, api.py
 ```
@@ -108,14 +141,16 @@ run.py, ask.py, api.py
 
 The made-up ID stands in for the name, address, SSN, licence, passport and patient ID together. It is made with HMAC-SHA256 and a secret key. The key is created on the first run in `secret/key.txt`, which git ignores, or read from the environment variable `CLINICAL_SECRET_KEY`. Keep the file: another key gives other IDs.
 
+**Raw rows on the disk.** While a run is busy, a temporary folder named `clinical-raw-rows-...` holds the raw rows. It is deleted when the run ends, also after an error. If the program is killed, for example by closing its window, it can't do that. Then the next run that starts at least an hour later deletes the folder.
+
 ## Several questions that together reveal one person
 
 **The attack.** "Patients on metformin: 57." "Patients on metformin who were 19 or over: 56." Neither count is small, but subtracting them shows that exactly one patient was under 19. Longer sums work too: all, less the older ones, less the women, plus the older women, leaves the younger men.
 
 **What we built.** The API remembers every group it has counted, including the steps it shows, and checks a new count in two ways (`pipeline/guard.py`):
 
-1. It refuses a group that differs from an earlier one by 1 to 9 patients.
-2. It treats all the counts as equations and solves them together, like school algebra. If a new count would leave a solved equation about 1 to 9 patients, it is refused.
+1. It tries every way to add and subtract up to four counts, the new one included. If one leaves 1 to 9 patients, the new count is refused.
+2. For longer sums there are too many to try. So it treats all the counts as equations and solves them together, like school algebra. If a new count would leave a solved equation about 1 to 9 patients, it is refused.
 
 The total number of patients counts as an earlier group too. Every refusal uses the same message. The history is shared by everyone who uses the server, and it survives a restart. Choosing the same patients again on the page doesn't clear it. A folder with none of the same patients starts a new one.
 
@@ -127,14 +162,15 @@ The total number of patients counts as an earlier group too. Every refusal uses 
 | Also refuse a count close to an earlier one (our first version) | 0 | 5 of 400 | 2 of 400 | 7 |
 | Also solve all counts together | 0 | 0 | 0 | 0 |
 
-`tests/long_sessions.py` is harsher. It asks 100 hostile questions in a row, then a separate search tries every way to add and subtract up to four of the counts shown. In 36 such sessions (first seeds 0, 1000 and 2000), the under-10 rule alone gave away 3,111 small groups. Our protection gave away none.
+`tests/long_sessions.py` is harsher. It asks 100 hostile questions in a row, lab limits included. Then a separate search tries every way to add and subtract up to four of the counts shown. In 36 such sessions (first seeds 0, 1000 and 2000), the under-10 rule alone gave away 6,076 small groups. Our protection gave away none.
 
 **What it still misses.**
 
-- Very long attacks. In 5 sessions of 250 hostile questions, one small group got through. The under-10 rule alone gave away 6,096.
+- Some sums of more than four counts. A second attacker, not in this repository, used every count of a session at once. It got one small group in 40 sessions of 100 hostile questions.
+- What two equal counts say. Here 215 patients took metformin, and the same 215 have diabetes. So anyone known to take metformin is known to have diabetes. No small group is needed for that.
 - Two servers with separate histories, or one count before and one after the data changes.
 - A refusal is itself a small hint that something small is near.
-- It also refuses some harmless questions, because it can't tell them apart from an attack. In 10 trial sessions of ordinary questions it refused 4% of the groups of 10 or more.
+- It also refuses some harmless questions, because it can't tell them apart from an attack. In 10 trial sessions of ordinary questions, the version before this one refused 4% of the groups of 10 or more. In 60 hostile sessions both versions showed almost the same number of counts (8,818 and 8,814).
 
 **What a real system would add.** Sign-in, a limit on questions per person, fixed age bands and lab limits instead of any number, small random noise on counts, and a person who reviews unusual patterns.
 
