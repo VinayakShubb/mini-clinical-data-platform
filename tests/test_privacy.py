@@ -1,3 +1,4 @@
+import json
 import re
 import tempfile
 
@@ -7,7 +8,7 @@ from conftest import COLUMNS, diabetes, hba1c, metformin, patient
 
 import run
 from pipeline.privacy import days_to_shift, made_up_id, read_or_create_key
-from pipeline.report import check_totals
+from pipeline.report import HIDDEN, check_totals, write_results_for_researchers
 from run import STORE_NAME, build_store
 
 CLEAN_COLUMNS = {
@@ -152,6 +153,19 @@ def test_the_raw_rows_are_deleted_even_after_an_error(data_folder, tmp_path, mon
 def test_a_folder_name_with_an_apostrophe_works(data_folder, tmp_path):
     build_store(data_folder(patients=[patient("a")]), tmp_path / "it's the output")
     assert (tmp_path / "it's the output" / STORE_NAME).is_file()
+
+
+def test_a_small_removal_count_cannot_be_worked_out_from_the_other_counts(tmp_path):
+    """Rows read less rows kept would give it away, and so would the rules that touch every kept row."""
+    totals = [{"file": "conditions", "read": 50, "kept": 47, "removed": 3},
+              {"file": "patients", "read": 40, "kept": 28, "removed": 12}]
+    rules = [{"file": "conditions", "action": "removed", "rule": "unknown patient", "rows": 3},
+             {"file": "conditions", "action": "changed", "rule": "timestamp cut to its date", "rows": 47},
+             {"file": "patients", "action": "removed", "rule": "repeated row", "rows": 12}]
+    write_results_for_researchers(tmp_path, totals, rules, {}, True, True)
+    results = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))
+    assert results["files"] == [{"file": "conditions", "read": 50, "kept": HIDDEN, "removed": HIDDEN}, totals[1]]
+    assert [rule["rows"] for rule in results["rules"]] == [HIDDEN, HIDDEN, 12]
 
 
 def test_the_run_stops_when_rows_go_missing():

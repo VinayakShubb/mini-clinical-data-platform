@@ -2,7 +2,7 @@ import pytest
 from conftest import diabetes, hba1c, metformin, patient
 from pydantic import ValidationError
 
-from pipeline.query import HIDDEN, REFUSAL, Question, answer, open_store
+from pipeline.query import HIDDEN, REFUSAL, Question, answer, open_store, start_history
 from run import STORE_NAME, build_store
 
 
@@ -15,8 +15,8 @@ def ask(data_folder, tmp_path):
         build_store(data_folder(**rows_by_file), tmp_path / "output")
         store = open_store(tmp_path / "output" / STORE_NAME)
         stores.append(store)
-        groups_shown = set()
-        return lambda **fields: answer(store, Question(**fields), groups_shown)
+        history = start_history(store)
+        return lambda **fields: answer(store, Question(**fields), history)
 
     yield prepare
     for store in stores:

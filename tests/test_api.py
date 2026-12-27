@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from conftest import diabetes, hba1c, metformin, patient
@@ -11,11 +12,19 @@ from run import build_store
 
 @pytest.fixture
 def client(data_folder, tmp_path, monkeypatch):
-    """The API on 60 made-up patients: 40 with diabetes, 25 of them on metformin, 3 with a rare illness."""
+    """The API on 60 made-up patients: 40 with diabetes, 25 of them on metformin, 3 with a rare illness.
+
+    Illness 30 has 30 patients. Illness 26 has 26 of the same ones.
+    """
     names = [f"patient {number}" for number in range(60)]
     folder = data_folder(
         patients=[patient(name) for name in names],
-        conditions=[diabetes(name) for name in names[:40]] + [diabetes(name, CODE="1") for name in names[:3]],
+        conditions=[
+            *[diabetes(name) for name in names[:40]],
+            *[diabetes(name, CODE="1") for name in names[:3]],
+            *[diabetes(name, CODE="30") for name in names[20:50]],
+            *[diabetes(name, CODE="26") for name in names[20:46]],
+        ],
         medications=[metformin(name) for name in names[:25]],
         observations=[hba1c(name) for name in names[:25]],
     )
@@ -69,6 +78,28 @@ def test_the_history_covers_every_question_since_the_start(client):
     assert client.post("/count", json=close).json()["count"] is None
 
 
+def test_the_history_survives_a_restart(client):
+    assert client.post("/count", json={"diagnosis": "30"}).json()["count"] == 30
+    with TestClient(api.app) as restarted:
+        assert restarted.post("/count", json={"diagnosis": "26"}).json()["count"] is None
+    (api.OUTPUT / api.HISTORY_NAME).unlink()
+    with TestClient(api.app) as without_history:
+        assert without_history.post("/count", json={"diagnosis": "26"}).json()["count"] == 26
+
+
+def test_only_answered_questions_are_remembered(client):
+    client.post("/count", json={"diagnosis": "1"})
+    client.post("/count", json={"diagnosis": "30"})
+    assert (api.OUTPUT / api.HISTORY_NAME).read_text(encoding="utf-8") == '{"diagnosis":"30","lab_after_first_drug":false}\n'
+
+
+def test_questions_sent_at_the_same_moment_are_still_compared(client):
+    """Without the lock, both halves of a subtraction could be answered."""
+    with ThreadPoolExecutor(8) as senders:
+        replies = list(senders.map(lambda code: client.post("/count", json={"diagnosis": code}).json(), ["30", "26"] * 8))
+    assert len({reply["count"] for reply in replies if reply["count"]}) == 1
+
+
 def test_no_address_returns_rows_or_ids(client):
     assert sorted(client.app.openapi()["paths"]) == ["/count", "/names", "/results"]
     for address in ("/names", "/results"):
@@ -77,7 +108,7 @@ def test_no_address_returns_rows_or_ids(client):
 
 def test_only_common_names_are_listed(client):
     listed = {(row["kind"], row["code"]) for row in client.get("/names").json()}
-    assert listed == {("diagnosis", "44054006"), ("drug", "metformin"), ("lab", "4548-4")}
+    assert listed == {("diagnosis", "44054006"), ("diagnosis", "30"), ("diagnosis", "26"), ("drug", "metformin"), ("lab", "4548-4")}
 
 
 def test_the_page_opens(client):

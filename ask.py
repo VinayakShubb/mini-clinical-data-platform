@@ -9,7 +9,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from pipeline.query import Question, answer, open_store
+from pipeline.query import Question, answer, open_store, start_history
 from pipeline.report import answer_as_text
 
 
@@ -28,7 +28,7 @@ def main():
         problems = [" ".join([*map(str, problem["loc"]), problem["msg"]]) for problem in error.errors()]
         sys.exit("The question can't be used: " + "; ".join(problems))
     with open_store(arguments.store) as store:
-        print(answer_as_text(answer(store, question, groups_shown=set())))
+        print(answer_as_text(answer(store, question, start_history(store))))
 
 
 if __name__ == "__main__":

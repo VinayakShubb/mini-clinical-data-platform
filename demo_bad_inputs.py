@@ -126,14 +126,14 @@ def show_bad_questions(store_path):
         outcomes.append({"input": "A question asking for one patient ID", "response": response, "caught": True})
 
     with open_store(store_path) as store:
-        few = answer(store, Question(drug="metformin", min_age_at_first_drug=90), set())
+        few = answer(store, Question(drug="metformin", min_age_at_first_drug=90), start_history(store))
         outcomes.append({"input": "Metformin started at 90 or over, very few patients", "response": few["message"],
                          "caught": few["count"] is None})
-        groups_shown = set()
-        everyone = answer(store, Question(drug="metformin"), groups_shown)
+        history = start_history(store)
+        everyone = answer(store, Question(drug="metformin"), history)
         # Raise the age limit until a few patients drop out. That is the question an attacker would subtract.
         for age in range(91):
-            result = answer(store, Question(drug="metformin", min_age_at_first_drug=age), groups_shown)
+            result = answer(store, Question(drug="metformin", min_age_at_first_drug=age), history)
             if result["count"] != everyone["count"]:
                 break
         outcomes.append({"input": f"First all on metformin ({everyone['count']}), then only those {age} or over",

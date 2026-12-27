@@ -14,11 +14,12 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 
-from pipeline.query import Question, answer, open_store
+from pipeline.query import Question, answer, open_store, start_history
 from run import RESEARCH_QUESTION, STORE_NAME
 
 PROJECT = Path(__file__).parent
 OUTPUT = PROJECT / "output"
+HISTORY_NAME = "questions_answered.jsonl"
 
 # One question at a time, so that two questions sent together are also compared with each other.
 one_at_a_time = Lock()
@@ -30,10 +31,16 @@ async def open_store_while_running(app):
     with open_store(OUTPUT / STORE_NAME) as store:
         app.state.store = store
         app.state.results = read_results()
-        app.state.groups_shown = set()
-        # The page shows the research answer, so its groups count as already shown.
-        answer(store, Question.model_validate_json(RESEARCH_QUESTION.read_text(encoding="utf-8")), app.state.groups_shown)
+        app.state.history = start_history(store)
+        # The page shows the research answer, so it counts as already asked. So does every question before a restart.
+        for question in [RESEARCH_QUESTION.read_text(encoding="utf-8"), *read_answered_questions()]:
+            answer(store, Question.model_validate_json(question), app.state.history)
         yield
+
+
+def read_answered_questions():
+    history = OUTPUT / HISTORY_NAME
+    return history.read_text(encoding="utf-8").splitlines() if history.is_file() else []
 
 
 def read_results():
@@ -61,7 +68,12 @@ def explain_rejection(request, error):
 def count(question: Question):
     """Count the patients who match every field, or refuse."""
     with one_at_a_time:
-        return answer(app.state.store, question, app.state.groups_shown)
+        groups_before = len(app.state.history["groups"])
+        reply = answer(app.state.store, question, app.state.history)
+        if len(app.state.history["groups"]) > groups_before:
+            with open(OUTPUT / HISTORY_NAME, "a", encoding="utf-8") as history:
+                history.write(question.model_dump_json(exclude_none=True) + "\n")
+        return reply
 
 
 @app.get("/names")

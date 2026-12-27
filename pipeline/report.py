@@ -112,9 +112,13 @@ def write_report(output_folder, totals, rules, result, second_method_agrees, dat
 
 def write_results_for_researchers(output_folder, totals, rules, result, second_method_agrees, dates_shifted):
     """The API shows this file, so counts from 1 to 9 are hidden here. report.md stays with the data owner."""
+    # Rows read less rows kept gives the rows removed, so a file that hides one removal count hides the others too.
+    hidden_files = {rule["file"] for rule in rules if rule["action"] == "removed" and hide_small(rule["rows"]) == HIDDEN}
     results = {
-        "files": [{name: hide_small(value) for name, value in total.items()} for total in totals],
-        "rules": [{name: hide_small(value) for name, value in rule.items()} for rule in rules],
+        "files": [{**total, "kept": HIDDEN, "removed": HIDDEN} if total["file"] in hidden_files else total
+                  for total in totals],
+        "rules": [{**rule, "rows": HIDDEN if rule["file"] in hidden_files else hide_small(rule["rows"])}
+                  for rule in rules],
         "answer": result,
         "second_method_agrees": second_method_agrees,
         "dates_shifted": dates_shifted,

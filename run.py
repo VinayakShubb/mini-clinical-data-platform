@@ -16,7 +16,7 @@ from check_answer import count_patients
 from pipeline.clean import clean_files
 from pipeline.load import load_files
 from pipeline.privacy import SMALLEST_GROUP, read_or_create_key, write_clean_store
-from pipeline.query import Question, answer, open_store
+from pipeline.query import Question, answer, open_store, start_history
 from pipeline.report import answer_as_text, check_totals, count_rows, count_rules, write_report, write_row_files
 
 PROJECT = Path(__file__).parent
@@ -49,7 +49,7 @@ def build_store(data_folder, output_folder, shift_dates=True):
 def answer_research_question(store_path):
     question = Question.model_validate_json(RESEARCH_QUESTION.read_text(encoding="utf-8"))
     with open_store(store_path) as store:
-        return answer(store, question, groups_shown=set())
+        return answer(store, question, start_history(store))
 
 
 def same_answer(result, second_count):
