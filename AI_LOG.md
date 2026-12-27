@@ -75,3 +75,19 @@ Tool: an AI coding assistant. The instruction files (PROJECT.md, SCORING.md, the
 3. Parts of the page that were marked as hidden would still have been shown, because of their layout rules.
 4. Two of the first tests used made-up patients who were all alike, so there was nothing to remember and nothing to attack. The patients now differ.
 5. No test noticed when the attack results of the earlier folder stayed on the page. `tests/break_rules.py` found that, and one does now.
+
+## Typed questions (28 December 2026)
+
+**Written by AI:** `pipeline/understand.py`, `rules/everyday_words.csv`, their tests, and the chat on the page.
+
+**From the project owner:** the idea of a chat box. They first thought of using AI in it. AI advised against that, because of the internet, the key and wrong readings, and the owner agreed.
+
+**What AI got wrong**
+
+1. The first draft of `understand.py` was too tangled to explain and was rewritten before it was used.
+2. Clicking a suggestion for "without asthma" would have dropped "without" and counted the opposite group.
+3. "US patients" was read as "patients", because "us" was on the list of small words.
+4. An earlier question sent by hand could show the unit of a rare lab test, which tells that somebody had it.
+5. One pattern could have become very slow on a sentence that repeats a word.
+
+Numbers 2 to 5 were found by reading the code again, before the first commit. Tests now cover 2, 3 and 4.

@@ -76,6 +76,14 @@ BREAKS = [
     ("bad folder replaces good results", "api.py", "if problem:\n            return", "if False:\n            return", "new_folder"),
     ("old attack shown with a new folder", "new_folder.py", "for name in [*TEST_RESULTS, ", "for name in [", "new_folder"),
     ("crash text shown on the page", "new_folder.py", '"Traceback" in finished.stderr', "False", "new_folder"),
+    ("words that were not understood are skipped", "pipeline/understand.py", "    if left_over:\n", "    if False:\n", "understand"),
+    ("one of two meanings picked", "pipeline/understand.py", "if len(meanings) > 1:", "if False:", "understand"),
+    ("over 60 includes 60", "pipeline/understand.py", "int(over_age[1]) + 1", "int(over_age[1])", "understand"),
+    ("a second illness dropped", "pipeline/understand.py", "if len(together) > 1:", "if len(values) > 1:", "understand"),
+    ("short names read before long ones", "pipeline/understand.py", "sorted(known, key=len, reverse=True)", "sorted(known, key=len)", "understand"),
+    ("unit not checked", "pipeline/understand.py", 'rf"(?: {spaced_out(unit)})?" if unit else ""', '"(?: (?!after|#)\\S+)*"', "understand"),
+    ("rare test in an earlier question", "pipeline/understand.py", "if any((kind, earlier[kind]) not in names", "if any(False", "understand"),
+    ("the earlier limit kept for another test", "pipeline/understand.py", 'if changes and "lab" in chosen:', "if False:", "understand"),
     ("patient_id field accepted", "pipeline/query.py", 'extra="forbid"', 'extra="ignore"', "query"),
 ]
 

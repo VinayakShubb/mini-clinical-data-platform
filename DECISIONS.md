@@ -87,3 +87,13 @@ These win over PROJECT.md where they differ.
 **32. The question history is kept if the new folder shares any patient with the old one.** Otherwise, choosing the same folder again would clear the history, and someone could then ask the other half of a subtraction. Made-up IDs stay the same between runs, so shared patients can be found. Counts taken from two versions of the same data can still be compared by hand.
 
 **33. A new run deletes the attack and bad input results of the earlier one.** They describe other data.
+
+## Decisions after adding typed questions
+
+**34. Typed questions are read with word lists and patterns, not with AI.** It works without internet or a secret key, and nothing typed leaves the laptop. Turned down: a language model. It understands freer sentences, but it can misread one and still sound sure.
+
+**35. A word that isn't understood stops the question.** Skipping it could reverse the meaning. The price is that some good sentences must be typed again in simpler words.
+
+**36. Reading and counting are separate.** `/understand` never sees a count, so there is still only one door to the numbers, and `guard.py` stands at it.
+
+**37. "Over 60" starts at 61, and "60 or over" at 60.** The page shows which one it used.

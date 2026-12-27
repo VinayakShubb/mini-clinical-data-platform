@@ -115,7 +115,7 @@ def test_questions_sent_at_the_same_moment_are_still_compared(client):
 
 
 def test_no_address_returns_rows_or_ids(client):
-    assert sorted(client.app.openapi()["paths"]) == ["/choose-folder", "/count", "/names", "/results", "/test-folder"]
+    assert sorted(client.app.openapi()["paths"]) == ["/choose-folder", "/count", "/names", "/results", "/test-folder", "/understand"]
     for address in ("/names", "/results"):
         assert "patient " not in client.get(address).text
 
@@ -136,3 +136,19 @@ def test_without_a_store_the_page_opens_and_asks_for_a_folder(tmp_path, monkeypa
         replies = [client.get("/results"), client.get("/names"), client.post("/count", json={"drug": "metformin"}),
                    client.post("/test-folder")]
         assert [reply.status_code for reply in replies] == [409] * 4
+
+
+def test_typed_words_become_a_question_and_never_a_count(client):
+    reply = client.post("/understand", json={"text": "patients with type 2 diabetes on metformin"}).json()
+    assert "count" not in reply
+    assert client.post("/count", json=reply["question"]).json()["count"] == 25
+
+
+def test_a_typed_question_meets_the_same_protection(client):
+    assert client.post("/count", json={"diagnosis": "30"}).json()["count"] == 30
+    typed = client.post("/understand", json={"text": "only women", "previous": {"diagnosis": "26"}}).json()
+    assert client.post("/count", json=typed["question"]).json()["count"] is None
+
+
+def test_a_sentence_that_is_too_long_is_rejected(client):
+    assert client.post("/understand", json={"text": "women " * 100}).status_code == 422

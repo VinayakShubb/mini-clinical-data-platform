@@ -14,9 +14,11 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 
 from new_folder import HISTORY_NAME, ask_for_folder, replace_results, run_script
 from pipeline.query import Question, answer, open_store, start_history
+from pipeline.understand import understand
 from run import RESEARCH_QUESTION, STORE_NAME
 
 PROJECT = Path(__file__).parent
@@ -92,6 +94,23 @@ def count(question: Question):
             with open(OUTPUT / HISTORY_NAME, "a", encoding="utf-8") as history:
                 history.write(question.model_dump_json(exclude_none=True) + "\n")
         return reply
+
+
+class Sentence(BaseModel):
+    """What a person typed, and the question before it, so that "only women" can build on it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(max_length=300)
+    previous: Question | None = None
+
+
+@app.post("/understand")
+def read_sentence(sentence: Sentence):
+    """Turn typed words into a question for /count. This address never counts anyone, and nothing typed is saved."""
+    with one_at_a_time:
+        check_there_is_a_store()
+        return understand(app.state.store, sentence.text, sentence.previous)
 
 
 @app.get("/names")

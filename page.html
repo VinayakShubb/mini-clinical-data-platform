@@ -58,14 +58,29 @@
   .sum li { display: grid; grid-template-columns: 1.4em 1fr auto; gap: 8px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--rule); }
   .sum .value { font-size: 1.35rem; font-weight: 600; }
   #verdict { margin-top: 14px; }
-  .stamp { font-family: var(--label); font-weight: 600; border: 2px solid var(--ink); padding: 1px 10px; }
+  .stamp { display: inline-block; font-family: var(--label); font-weight: 600; border: 2px solid var(--ink); padding: 1px 10px; }
 
   .working { height: 41px; margin: 16px 0 10px; overflow: hidden; }
   .working svg { display: block; width: 100%; height: 100%; }
   .working path { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
   #folder-status { margin: 14px 0 0; }
 
-  form { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: end; margin-top: 20px; }
+  .chat { list-style: none; margin: 22px 0 0; padding: 0; }
+  .chat .typed { margin: 26px 0 12px auto; width: fit-content; max-width: min(46ch, 90%); padding: 9px 14px; background: var(--ink); color: #fff; border-radius: 12px 12px 2px 12px; overflow-wrap: anywhere; }
+  .chat .reply { border-left: 3px solid var(--block); padding-left: 16px; }
+  .chat .reply h3 { font-size: 1.7rem; margin: 4px 0 10px; }
+  .chat .trace { height: 121px; }
+  .chat .trace .value { font-size: 1.2rem; }
+  .parts { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; padding: 0; list-style: none; }
+  .parts li { padding: 2px 10px; border: 1px solid #8b95a3; border-radius: 3px; font-size: .92rem; }
+  .say { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 22px; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+  .choices button { height: auto; min-height: 36px; padding: 6px 14px; font: 400 .92rem/1.35 "Segoe UI", system-ui, sans-serif; text-align: left; background: #fff; color: var(--ink); border: 1px solid #8b95a3; }
+  .choices button:hover { background: var(--paper); border-color: var(--ink); }
+  details { margin-top: 34px; }
+  summary { cursor: pointer; font-weight: 600; width: fit-content; }
+
+  form.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; align-items: end; margin-top: 20px; }
   label { display: grid; gap: 5px; font-size: .92rem; font-weight: 600; }
   label.tick { display: flex; align-items: center; min-height: 44px; }
   select, input:not([type=checkbox]) { font: inherit; font-weight: 400; width: 100%; height: 44px; padding: 0 10px; color: inherit; background: #fff; border: 1px solid #8b95a3; border-radius: 3px; }
@@ -136,9 +151,18 @@
   </section>
 
   <section>
-    <h2>Ask your own question</h2>
-    <p>Each field narrows the group. Leave out what you don't need.</p>
-    <form id="form">
+    <h2>Ask in your own words</h2>
+    <p>Type which patients to count. No AI reads this: the page looks for names and numbers it knows and shows how it read them. If it doesn't understand a word, it says so and doesn't guess.</p>
+    <ol class="chat" id="chat" aria-live="polite"></ol>
+    <form class="say" id="say">
+      <input name="text" type="text" maxlength="300" autocomplete="off" aria-label="Your question" placeholder="women with diabetes on metformin">
+      <button>Ask</button>
+    </form>
+    <div class="choices" id="examples"></div>
+
+    <details>
+    <summary>Or fill in a form</summary>
+    <form class="fields" id="form">
       <label>Diagnosis <select name="diagnosis"><option value="">Any</option></select></label>
       <label>Drug <select name="drug"><option value="">Any</option></select></label>
       <label>Youngest age at first dose <input name="min_age_at_first_drug" type="number" min="0" max="90" step="1"></label>
@@ -150,6 +174,7 @@
       <button>Count patients</button>
     </form>
     <div id="reply" aria-live="polite"></div>
+    </details>
   </section>
 
   <section>
@@ -306,11 +331,45 @@ async function runAttack(questions) {
   place("run-attack").disabled = false;
 }
 
-async function send(question) {
-  const response = await fetch("/count", {
+async function send(question, address = "/count") {
+  const response = await fetch(address, {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(question),
   });
   return response.json();
+}
+
+// The question before, so that "only women" can add to it.
+let questionBefore;
+
+function choices(texts) {
+  return texts.map(({ label, text }) => {
+    const button = element("button", label);
+    button.type = "button";
+    button.addEventListener("click", () => say(text));
+    return button;
+  });
+}
+
+// First read the words, then count. Only /count can give a number, with the same protection as everywhere else.
+async function say(text) {
+  if (!text.trim()) return;
+  const reply = element("li", undefined, "reply");
+  place("chat").append(element("li", text, "typed"), reply);
+  const read = await send({ text, previous: questionBefore }, "/understand");
+  if (!read.question) {
+    const options = element("div", undefined, "choices");
+    options.append(...choices(read.options || []));
+    reply.append(element("p", read.problem || "That sentence is too long."), options);
+  } else {
+    questionBefore = read.question;
+    const parts = element("ul", undefined, "parts");
+    parts.append(...read.understood.map(part => element("li", part)));
+    const answer = await send(read.question);
+    reply.append(element("span", "I read this as", "soft"), parts);
+    if (answer.count == null) reply.append(element("span", answer.message, "stamp"));
+    else reply.append(element("h3", `${shown(answer.count)} patients`), trace(answer.steps));
+  }
+  place("say").scrollIntoView({ block: "nearest" });
 }
 
 async function ask(event) {
@@ -334,6 +393,8 @@ async function fillChoices() {
   const names = await (await fetch("/names")).json();
   for (const kind of ["diagnosis", "drug", "lab"]) place("form").elements[kind].length = 1;
   place("reply").replaceChildren();
+  place("chat").replaceChildren();
+  questionBefore = undefined;
   for (const { kind, code, name } of names) {
     const option = element("option", kind === "drug" ? name : `${name} (${code})`);
     option.value = code;
@@ -418,6 +479,16 @@ heartbeat.setAttribute("preserveAspectRatio", "none");
 heartbeat.setAttribute("aria-hidden", "true");
 place("working").append(heartbeat);
 
+place("examples").append(element("span", "Try:", "soft"), ...choices([
+  "men over 60 on lisinopril", "women with type 2 diabetes on metformin", "only 60 or older",
+  "patients with HbA1c above 7", "patients without diabetes",
+].map(text => ({ label: text, text }))));
+
+place("say").addEventListener("submit", event => {
+  event.preventDefault();
+  say(event.target.elements.text.value);
+  event.target.reset();
+});
 place("form").addEventListener("submit", ask);
 place("choose-folder").addEventListener("click", chooseFolder);
 showResults();

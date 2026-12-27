@@ -70,7 +70,7 @@ def groups_after_each_condition(store, question):
             "HAVING arg_min(age, start_date) >= ?",
             drug, question.min_age_at_first_drug)))
     if question.gender:
-        conditions.append((f"gender {question.gender}", patients_with(
+        conditions.append(("women" if question.gender == "F" else "men", patients_with(
             store, "SELECT patient FROM patients WHERE gender = ?", question.gender)))
     if question.lab:
         conditions.append((describe_lab(store, question, drug), patients_with_lab(store, question, drug)))

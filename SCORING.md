@@ -48,7 +48,7 @@ The five headings and their points come from the brief. The brief doesn't say ho
 | [ ] | No patient IDs, answers or paths in the code | Checked before submitting, on the final commit |
 | [x] | A fresh copy works by following the README only | Clean clone, new environment and new key on 27 December, with `attack.py`: same answer, demo, attacks and tests pass. Repeat on the final commit |
 | [ ] | Small files, plain names, no dead code | For the strict review |
-| [x] | Every data rule has a test, and each test was seen to fail when its rule was broken | `tests/break_rules.py`: 62 of 62 broken rules noticed |
+| [x] | Every data rule has a test, and each test was seen to fail when its rule was broken | `tests/break_rules.py`: 70 of 70 broken rules noticed |
 | [x] | A missing file or column gives a clear message | `test_a_missing_file_is_named`, `test_a_missing_column_is_named` |
 | [ ] | I can explain every file without notes | Yours to do |
 
@@ -56,7 +56,7 @@ The five headings and their points come from the brief. The brief doesn't say ho
 
 | Done | What must be true | Proof |
 |---|---|---|
-| [x] | Each design choice has a reason in `DECISIONS.md` | `DECISIONS.md`, 33 entries |
+| [x] | Each design choice has a reason in `DECISIONS.md` | `DECISIONS.md`, 37 entries |
 | [x] | Ages are worked out before dates shift, with the leap-day example | `test_age_is_worked_out_before_dates_are_shifted` uses the leap-day example |
 | [x] | The count after each condition shows the working without showing a patient | Printed by `run.py` and shown on the page |
 | [x] | Bonus: date shifting, same answer with and without | Real data: same answer from `run.py` with and without `--no-date-shift` |
@@ -70,7 +70,7 @@ The five headings and their points come from the brief. The brief doesn't say ho
 | [ ] | The demo shows the bad input tests | |
 | [ ] | The one page covers the design, its limits, what was left out and why | Draft in `ONE_PAGE.md` |
 | [ ] | The AI log says what AI was used for, what it got wrong, and what I changed or rejected | `AI_LOG.md` is kept up to date. **Add what you changed or rejected yourself** |
-| [ ] | The one page fits on one page, in my own words | Draft is 567 words. **Rewrite it in your own words** |
+| [ ] | The one page fits on one page, in my own words | Draft is 591 words. **Rewrite it in your own words** |
 
 ## Points that are easy to lose
 

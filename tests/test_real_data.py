@@ -8,6 +8,7 @@ import duckdb
 import pytest
 
 from check_answer import count_patients
+from pipeline.understand import names_in, understand
 from run import STORE_NAME, answer_research_question, build_store, same_answer
 
 IDENTITY_COLUMNS = ["Id", "SSN", "DRIVERS", "PASSPORT", "FIRST", "LAST", "MAIDEN", "ADDRESS", "BIRTHDATE"]
@@ -21,7 +22,7 @@ def raw_folder(request):
     return Path(folder)
 
 
-def test_the_full_folder_leaks_nothing_and_both_methods_agree(raw_folder, tmp_path):
+def test_the_full_folder_leaks_nothing_both_methods_agree_and_every_name_can_be_typed(raw_folder, tmp_path):
     output = tmp_path / "output"
     build_store(raw_folder, output)
     assert same_answer(answer_research_question(output / STORE_NAME), count_patients(raw_folder))
@@ -33,6 +34,11 @@ def test_the_full_folder_leaks_nothing_and_both_methods_agree(raw_folder, tmp_pa
             table, name = column.split(".")
             values = store.execute(f"SELECT DISTINCT CAST({name} AS VARCHAR) FROM {table}").fetchall()
             text += "\n" + "\n".join(str(value) for (value,) in values)
+        for (kind, code), name in names_in(store).items():
+            reply = understand(store, f"patients with {name}")
+            # A name with several meanings, such as glucose, must offer this one among the choices.
+            choices = [understand(store, option["text"])["question"] for option in reply["options"]]
+            assert {kind: code} in [reply["question"], *choices], name
 
     identities = read_identities(raw_folder / "patients.csv")
     raw_text = (raw_folder / "patients.csv").read_text(encoding="utf-8-sig")

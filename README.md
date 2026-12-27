@@ -68,6 +68,14 @@ Run `demo_bad_inputs.py` and `attack.py` before `api.py` to see their results on
 | `lab_above`, `lab_below` | limits for one result, not included themselves |
 | `lab_after_first_drug` | `true` if the test must be on a later day than the first date of the drug |
 
+**Or type it.** The page has a box for questions such as "women with type 2 diabetes on metformin", and then "only 60 or older". `POST /understand` turns the words into the fields above, and `/count` answers under the same protection. No AI is used and nothing typed is saved.
+
+- It shows how it read the sentence, next to the count.
+- Every word must be understood. "Patients without diabetes" is not answered, because skipping "without" would count the opposite group.
+- A word with several meanings is asked about. The data has three glucose tests.
+- It knows the names in the data, and the everyday words in `rules/everyday_words.csv`, such as "high blood pressure".
+- It can't read "or", "not", an oldest age, or "the latest result". The question format has no field for those.
+
 http://127.0.0.1:8000/docs has a form for trying it. That form needs an internet connection. The page at `/` doesn't.
 
 ## How it works
@@ -84,6 +92,7 @@ staging database     temporary, deleted at the end
 clean store
    |  query.py       counts only
    |  guard.py       refuses small groups, and counts that would give one away
+   |  understand.py  turns typed words into a question
    v
 run.py, ask.py, api.py
 ```
