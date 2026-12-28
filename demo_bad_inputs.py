@@ -7,6 +7,8 @@ import argparse
 import csv
 import json
 import sys
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -173,7 +175,9 @@ def main():
         row_numbers = add_bad_rows(bad, inputs)
         answers = []
         for folder in (good, bad):
-            build_store(folder, folder / "output")
+            # The steps of these two copies would look like steps of the real run.
+            with redirect_stdout(StringIO()):
+                build_store(folder, folder / "output")
             result = answer_research_question(folder / "output" / STORE_NAME)
             if not same_answer(result, count_patients(folder)):
                 sys.exit(f"The two methods disagree on the {folder.name} copy.")

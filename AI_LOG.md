@@ -122,3 +122,4 @@ Numbers 2 to 5 were found by reading the code again, before the first commit. Te
 2. `check_answer.py` looked only for the word "metformin". A patient whose record says "Glucophage" would have been missed by the second method.
 3. The first version of the new lookup turned "sodium hyaluronate" into "sodium". Comparing with RxNorm's answers found it.
 4. In the new chat, two quick questions could get their answers in the wrong order.
+5. The page counted 8 new files where there are 7, because the bad input demo also reported the files of its own copies. Found by running a fresh copy of the project.

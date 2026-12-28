@@ -97,6 +97,8 @@ def test_the_chosen_folder_is_also_tested_and_attacked(choose, data_folder):
         medications=[metformin(name) for name in names(0, 200)], observations=[hba1c(name) for name in names(0, 200)]))
     assert choose.client.get("/results").json()["bad_inputs"] is None
     assert choose.client.post("/test-folder").json() == {"problems": []}
+    created = [line.split()[1] for line in choose.client.get("/progress").json() if line.startswith("Created")]
+    assert sorted(created) == ["attack.json", "bad_inputs.json", "clean.duckdb", "drug_names.csv", "removed_rows.csv", "report.md", "results.json"]
     results = choose.client.get("/results").json()
     assert all(outcome["caught"] for outcome in results["bad_inputs"]["outcomes"])
     assert results["attack"]["attacks"]

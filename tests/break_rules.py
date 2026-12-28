@@ -97,6 +97,7 @@ BREAKS = [
     ("the demo trusts a bad example row", "demo_bad_inputs.py", ', "UNITS": "%", "TYPE": "numeric"}', "}", "demo"),
     ("exact counts of a run sent to the page", "new_folder.py", ' if line.startswith(("Step ", "Created "))', "", "new_folder"),
     ("progress of the earlier run stays", "api.py", "        app.state.progress = []\n        try:", "        try:", "new_folder"),
+    ("steps of the test copies shown", "demo_bad_inputs.py", "with redirect_stdout(StringIO()):", "if True:", "new_folder"),
     ("blank field skipped", "pipeline/query.py", "strip_whitespace=True, min_length=1", "strip_whitespace=True", "api"),
     ("patient_id field accepted", "pipeline/query.py", 'extra="forbid"', 'extra="ignore"', "query"),
 ]
