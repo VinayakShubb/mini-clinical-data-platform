@@ -1,57 +1,80 @@
 # Mini Clinical Data Platform
 
-Turns four raw patient CSV files into one clean, private dataset, and answers research questions with counts of patients. It never returns a patient.
+Hospitals have data that could answer important questions. But that data is about real people, so they can't just hand it out.
 
-You need Python 3.12 (3.11 works too) and the four files: `patients.csv`, `conditions.csv`, `medications.csv` and `observations.csv`.
+This project sits in between. It cleans the patient records, hides who the patients are, and lets a researcher ask questions. The researcher gets a number. They never see a patient.
 
-## Run everything with one command
+The question we were given:
 
-In PowerShell, from this folder:
+> How many adults with type 2 diabetes had an HbA1c above 5.7% after they first took metformin?
 
-```powershell
-python start.py --data "C:\path\to\coherent-clinical-data-csv"
-```
+**The answer is 66 patients.** HbA1c is a blood test that shows the average blood sugar of the last few months. Two separate programs count it in different ways, and both say 66.
 
-It installs the packages in this folder, runs the pipeline, answers the research question in two ways, tests the pipeline with bad inputs, attacks our own counts, and opens the page in your browser. The terminal shows the results as short tables. Then you can type your own questions or attacks there, or on the page. Without `--data` it asks you for the folder. On our laptop this took 2 minutes 24 seconds from a fresh download, 50 seconds of it for installing. Only the first run needs internet, to download the Python packages in `requirements.txt`. The medicine list is already in `rules/`. Type `stop` or press Ctrl+C to close the page. Nothing is uploaded.
+## Run it
 
-On Linux or a Mac, write `python3 start.py`. We tested this command on Windows 11 only. The separate steps below were also tested on Ubuntu 24.04, but not on a Mac.
-
-## Set up by hand
+You need Python 3.11 or 3.12, and the folder with the four CSV files. This one command does everything:
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+python start.py --data "C:\path\to\your\folder"
 ```
 
-On Linux or a Mac, use `python3 -m venv .venv`, and write `.venv/bin/python` wherever this page says `.venv\Scripts\python`.
+It will:
 
-## Run only the pipeline
+1. install what it needs, inside this folder only
+2. clean the data and hide the patients
+3. answer the question above
+4. add wrong rows to a copy on purpose, and show that each one is caught
+5. attack its own answers 1,200 times, to see if a small group leaks out
+6. open a page in your browser, where you can ask your own questions
 
-```powershell
-.venv\Scripts\python run.py --data "C:\path\to\coherent-clinical-data-csv"
-```
+You can type questions in the terminal too, such as `women with high blood pressure on lisinopril`. Type `stop` when you are done.
 
-This takes 40 seconds to 2 minutes on a laptop, depending on how much memory is free. It cleans the files, builds the private store, answers the research question, and answers it again with a second, separate program. It stops with an error if any row is unaccounted for or if the two answers differ.
+The first run took us two and a half minutes, and nine minutes on the same laptop while a video editor was open. Only the first run needs internet.
 
-Any folder with the same four files works. Extra columns are ignored.
+Any folder with the same four files works: `patients.csv`, `conditions.csv`, `medications.csv` and `observations.csv`. Nothing is uploaded. We tested this command on Windows 11 only. On Linux or a Mac, write `python3` instead of `python`.
 
-**Or use the page.** Start `api.py`, open http://127.0.0.1:8000 and press "Choose a folder". The page runs the same command on that folder and shows each step and each new file while it happens. Then it shows the answer, opens a chat for your own questions, and runs the two demos below on the folder. The files are read where they are. Nothing is uploaded. If a run fails, the page says why and keeps the earlier results. The page needs a browser from 2023 or later, and nothing else to install.
+## How it works
 
-```powershell
-.venv\Scripts\python api.py
-```
+<img src="architecture.svg" alt="Four CSV files are read, cleaned and hidden into a clean store. A researcher's question is counted in that store, checked by the privacy guard, and answered with a number." width="100%">
 
-| Result in `output/` | Holds | For |
-|---|---|---|
-| `clean.duckdb` | the private store | the API |
-| `report.md` | rows read, kept and removed, and what every rule did | the data owner |
-| `removed_rows.csv` | file, row number and reason for each removed row, never the bad value | the data owner |
-| `drug_names.csv` | each full drug name and code, its ingredients, and whether the name or the code gave them | the data owner |
-| `results.json` | the answer and the report, with counts of 1 to 9 hidden | the page |
-| `bad_inputs.json`, `attack.json` | results of the two demos below | the page |
-| `questions_answered.jsonl` | the questions the API has answered, never the counts | the API |
+The top half stays with the hospital. The bottom half is all a researcher can reach.
 
-## Cleaning rules
+## Cleaning the data
+
+- **A bad row is never fixed by guessing.** It is removed, and we write down why. The date 03/04/2019 could be March or April, so that row goes out.
+- **No row gets lost.** Rows read must equal rows kept plus rows removed, or the run stops.
+- **In the given data, 1,249 of 1,891,032 rows were removed.** All of them were exact copies of another row.
+- **Brand names become the medicine inside.** Glucophage is metformin, so both count as metformin. We look the names up in RxNorm, the official US list.
+- **One unit for each lab test.** An HbA1c of 48 mmol/mol is turned into %. But a "48 %" is removed, because the unit is almost surely wrong.
+
+## Protecting the patients
+
+- **Names, addresses and ID numbers are thrown away.** Each patient gets a made-up ID instead.
+- **Dates are moved.** All dates of one patient move by the same number of days, so "after metformin" is still true.
+- **Groups under 10 are refused.** If only a few people match, the number itself could point at someone.
+- **Subtraction is refused too.** Here is a made-up example. You ask for women and get 50. You ask for men and get 60. Then you ask for everyone over 18 and get 108. Now you know that 2 people are 18 or younger. So we remember every answer, and refuse the one that would give a small group away.
+
+We attacked our own answers 1,200 times to see which rule holds:
+
+| Rule | Attacks that worked |
+|---|---|
+| Refuse groups under 10 | 465 |
+| Also refuse a number close to an earlier one | 7 |
+| Also check all the answers together | 0 |
+
+## What it can't do
+
+- There is no login. Everyone who uses the page shares one question history.
+- Very long attacks can still get through. In 40 long attacks of 100 questions each, one small group leaked.
+- The clean data must stay with the hospital. If someone stole it and already knew a lot about a patient, they could often find that patient's row.
+- It can't read "or" and "not" in a question. It says so, and doesn't guess.
+
+## More details
+
+Open only what you need.
+
+<details>
+<summary><b>Every cleaning rule, and how many rows it touched</b></summary>
 
 Every row that is removed gets one reason: the first rule in this list that it breaks. The counts are from the given data. `report.md` lists every rule for every file.
 
@@ -80,7 +103,12 @@ Blank STOP dates are normal: the illness or the drug continues. Rows that share 
 
 The unit rules are in `rules/lab_rules.csv`. A lab test without a rule keeps the unit it uses most often in that folder.
 
-**How a drug name is read.** `rules/rxnorm_names.csv` holds 20,523 ingredient and brand names from RxNorm, the official US list of medicines. We take out the strengths, look the name up, and drop the last word until it is found. If nothing is found, we start one word later, for names such as "Tab Metformin": "metformin hydrochloride extended release oral tablet" ends at "metformin", and "glucophage oral tablet" at the brand Glucophage, which is metformin. `rules/our_drug_names.csv` holds eight names that need our own rule, such as paracetamol, which the US list calls acetaminophen.
+</details>
+
+<details>
+<summary><b>How medicine names are read</b></summary>
+
+`rules/rxnorm_names.csv` holds 20,523 ingredient and brand names from RxNorm, the official US list of medicines. We take out the strengths, look the name up, and drop the last word until it is found. If nothing is found, we start one word later, for names such as "Tab Metformin": "metformin hydrochloride extended release oral tablet" ends at "metformin", and "glucophage oral tablet" at the brand Glucophage, which is metformin. `rules/our_drug_names.csv` holds eight names that need our own rule, such as paracetamol, which the US list calls acetaminophen.
 
 **If your folder has a name we don't know,** such as a spelling mistake or a brand sold only outside the US, we use the drug's code. `rules/rxnorm_codes.csv` holds the official name behind 28,162 codes. The name goes first, because one code in the given data belongs to another drug.
 
@@ -90,28 +118,48 @@ We tried both on copies of the given data. With a spelling mistake in 123,766 of
 
 We checked the result against RxNorm's own answer for each drug code. Of the 164 names in the given data, 161 match. Two are insulins, which we group on purpose. In the third, the name says captopril and the code means another drug, and we go by the name. Of 300 random US medicines, 290 match. The rest are mostly vaccines and acids with a second name. Brands sold only outside the US, such as Crocin, are not in the list.
 
-The given data breaks few rules, so it can't show that they work. `demo_bad_inputs.py` and the tests do that.
+</details>
 
-## Other commands
+<details>
+<summary><b>What happened to every column</b></summary>
 
-| Command (after `.venv\Scripts\python`) | What it does |
-|---|---|
-| `start.py --data "..."` | sets up, runs and tests everything, and opens the page |
-| `check_answer.py --data "..."` | answers the question again with plain Python only |
-| `run.py --data "..." --no-date-shift` | keeps real dates, to show the answer doesn't change |
-| `demo_bad_inputs.py --data "..."` | adds bad rows to a copy of some patients and shows what happens. Needs 10 patients on metformin |
-| `attack.py` | attacks our own counts 1,200 times and compares three defences, about 30 seconds |
-| `ask.py questions\metformin_hba1c.json` | asks one question from a file |
-| `api.py` | starts the API and the page at http://127.0.0.1:8000 |
-| `update_drug_names.py` | gets the newest RxNorm names and codes. Needs internet and about 15 minutes. Nothing else here goes online |
-| `-m pytest` | runs the tests |
-| `-m pytest --data "..."` | also searches the real output for names, IDs, addresses and birth dates |
-| `tests\break_rules.py` | breaks each rule on purpose and checks that a test notices |
-| `tests\long_sessions.py` | asks 1,200 hostile questions and searches for what got through |
+| File | Replaced or changed | Kept | Dropped |
+|---|---|---|---|
+| patients | Id (made-up ID), BIRTHDATE (age at each event) | GENDER | DEATHDATE, SSN, DRIVERS, PASSPORT, PREFIX, FIRST, LAST, SUFFIX, MAIDEN, MARITAL, RACE, ETHNICITY, BIRTHPLACE, ADDRESS, CITY, STATE, COUNTY, ZIP, LAT, LON, HEALTHCARE_EXPENSES, HEALTHCARE_COVERAGE |
+| conditions | PATIENT (made-up ID), START and STOP (shifted), DESCRIPTION (one name per code, only when 10 or more patients share the code) | CODE | ENCOUNTER |
+| medications | PATIENT (made-up ID), START and STOP (shifted dates), DESCRIPTION (ingredients) | | PAYER, ENCOUNTER, CODE, BASE_COST, PAYER_COVERAGE, DISPENSES, TOTALCOST, REASONCODE, REASONDESCRIPTION |
+| observations | PATIENT (made-up ID), DATE (shifted), VALUE (number in one unit, or text shared by 10 or more patients), UNITS (one per test), DESCRIPTION (one name per code, as above) | CODE | ENCOUNTER, TYPE |
 
-`start.py` runs these in the right order. By hand, run `demo_bad_inputs.py` and `attack.py` before `api.py` to see their results on the page. Stop the API with Ctrl+C. After a new run from the command line, start it again so that it reads the new store. Choosing a folder on the page does this by itself. To clear the question history, delete `output\questions_answered.jsonl`.
+The made-up ID stands in for the name, address, SSN, licence, passport and patient ID together. It is made with HMAC-SHA256 and a secret key. The key is created on the first run in `secret/key.txt`, which git ignores, or read from the environment variable `CLINICAL_SECRET_KEY`. Keep the file: another key gives other IDs.
 
-## Ask a question
+**Raw rows on the disk.** While a run is busy, a temporary folder named `clinical-raw-rows-...` holds the raw rows. It is deleted when the run ends, also after an error. If the program is killed, for example by closing its window, it can't do that. Then the next run that starts at least an hour later deletes the folder.
+
+</details>
+
+<details>
+<summary><b>How the subtraction check works, and what it misses</b></summary>
+
+The API remembers every group it has counted, including the steps it shows, and checks a new count in two ways (`pipeline/guard.py`):
+
+1. It tries every way to add and subtract up to four counts, the new one included. If one leaves 1 to 9 patients, the new count is refused.
+2. For longer sums there are too many to try. So it treats all the counts as equations and solves them together, like school algebra. If a new count would leave a solved equation about 1 to 9 patients, it is refused.
+
+The total number of patients counts as an earlier group too. Every refusal uses the same message. The history is shared by everyone who uses the server, and it survives a restart. Choosing the same patients again on the page doesn't clear it. A folder with none of the same patients starts a new one.
+
+`tests/long_sessions.py` is harsher than the 1,200 attacks above. It asks 100 hostile questions in a row, lab limits included. Then a separate search tries every way to add and subtract up to four of the counts shown. In 36 such sessions (first seeds 0, 1000 and 2000), the under-10 rule alone gave away 6,076 small groups. Our protection gave away none.
+
+What it still misses:
+
+- Some sums of more than four counts. A second attacker, not in this repository, used every count of a session at once. It got one small group in 40 sessions of 100 hostile questions.
+- What two equal counts say. Here 215 patients took metformin, and the same 215 have diabetes. So anyone known to take metformin is known to have diabetes. No small group is needed for that.
+- Two servers with separate histories, or one count before and one after the data changes.
+- A refusal is itself a small hint that something small is near.
+- It also refuses some harmless questions, because it can't tell them apart from an attack. In 10 trial sessions of ordinary questions, the version before this one refused 4% of the groups of 10 or more. In 60 hostile sessions both versions showed almost the same number of counts (8,818 and 8,814).
+
+</details>
+
+<details>
+<summary><b>Asking from another program</b></summary>
 
 `POST /count` takes any mix of these fields. Anything else, such as `patient_id`, is rejected.
 
@@ -125,91 +173,35 @@ The given data breaks few rules, so it can't show that they work. `demo_bad_inpu
 | `lab_above`, `lab_below` | limits for one result, not included themselves |
 | `lab_after_first_drug` | `true` if the test must be on a later day than the first date of the drug |
 
-**Or type it.** The page has a box for questions such as "women with type 2 diabetes on metformin", and then "only 60 or older". `POST /understand` turns the words into the fields above, and `/count` answers under the same protection. No AI is used, and the typed sentence is not saved.
+`POST /understand` turns typed words into these fields. No AI is used, and the typed sentence is not saved. The page at http://127.0.0.1:8000/docs has a form for trying it.
 
-- It shows how it read the sentence, next to the count.
-- Every word must be understood. "Patients without diabetes" is not answered, because skipping "without" would count the opposite group.
-- A word with several meanings is asked about. The data has three glucose tests.
-- It knows the names in the data, and the everyday words in `rules/everyday_words.csv`, such as "high blood pressure".
-- It can't read "or", "not", an oldest age, or "the latest result". The question format has no field for those.
+</details>
 
-http://127.0.0.1:8000/docs has a form for trying it. That form needs an internet connection. The page at `/` doesn't.
+<details>
+<summary><b>The files it makes, and the tests</b></summary>
 
-## How it works
+| Result in `output/` | Holds | For |
+|---|---|---|
+| `clean.duckdb` | the private store | the API |
+| `report.md` | rows read, kept and removed, and what every rule did | the data owner |
+| `removed_rows.csv` | file, row number and reason for each removed row, never the bad value | the data owner |
+| `drug_names.csv` | each full drug name and code, its ingredients, and whether the name or the code gave them | the data owner |
+| `results.json` | the answer and the report, with counts of 1 to 9 hidden | the page |
+| `bad_inputs.json`, `attack.json` | results of the bad inputs and the attacks | the page |
+| `questions_answered.jsonl` | the questions the API has answered, never the counts | the API |
 
-```
-four CSV files
-   |  load.py        read as text, number every row
-   v
-staging database     temporary, deleted when the run ends
-   |  clean.py       one reason per removed row, one unit per lab test
-   |  drug_names.py  generic ingredients
-   |  privacy.py     made-up IDs, ages, shifted dates
-   v
-clean store
-   |  query.py       counts only
-   |  guard.py       refuses small groups, and counts that would give one away
-   |  understand.py  turns typed words into a question, with number_words.py
-   v
-run.py, ask.py, api.py with the page in page/
-```
+`start.py` is all you need. After it has run once, you can also start one part alone. To clear the question history, delete `output\questions_answered.jsonl`.
 
-## What happened to every source column
+| Part | Command |
+|---|---|
+| only the pipeline | `.venv\Scripts\python run.py --data "C:\path\to\your\folder"` |
+| only the page | `.venv\Scripts\python api.py` |
+| the tests | `.venv\Scripts\python -m pytest` |
 
-| File | Replaced or changed | Kept | Dropped |
-|---|---|---|---|
-| patients | Id (made-up ID), BIRTHDATE (age at each event) | GENDER | DEATHDATE, SSN, DRIVERS, PASSPORT, PREFIX, FIRST, LAST, SUFFIX, MAIDEN, MARITAL, RACE, ETHNICITY, BIRTHPLACE, ADDRESS, CITY, STATE, COUNTY, ZIP, LAT, LON, HEALTHCARE_EXPENSES, HEALTHCARE_COVERAGE |
-| conditions | PATIENT (made-up ID), START and STOP (shifted), DESCRIPTION (one name per code, only when 10 or more patients share the code) | CODE | ENCOUNTER |
-| medications | PATIENT (made-up ID), START and STOP (shifted dates), DESCRIPTION (ingredients) | | PAYER, ENCOUNTER, CODE, BASE_COST, PAYER_COVERAGE, DISPENSES, TOTALCOST, REASONCODE, REASONDESCRIPTION |
-| observations | PATIENT (made-up ID), DATE (shifted), VALUE (number in one unit, or text shared by 10 or more patients), UNITS (one per test), DESCRIPTION (one name per code, as above) | CODE | ENCOUNTER, TYPE |
+</details>
 
-The made-up ID stands in for the name, address, SSN, licence, passport and patient ID together. It is made with HMAC-SHA256 and a secret key. The key is created on the first run in `secret/key.txt`, which git ignores, or read from the environment variable `CLINICAL_SECRET_KEY`. Keep the file: another key gives other IDs.
+## Sources
 
-**Raw rows on the disk.** While a run is busy, a temporary folder named `clinical-raw-rows-...` holds the raw rows. It is deleted when the run ends, also after an error. If the program is killed, for example by closing its window, it can't do that. Then the next run that starts at least an hour later deletes the folder.
-
-## Several questions that together reveal one person
-
-**The attack.** "Patients on metformin: 57." "Patients on metformin who were 19 or over: 56." Neither count is small, but subtracting them shows that exactly one patient was under 19. Longer sums work too: all, less the older ones, less the women, plus the older women, leaves the younger men.
-
-**What we built.** The API remembers every group it has counted, including the steps it shows, and checks a new count in two ways (`pipeline/guard.py`):
-
-1. It tries every way to add and subtract up to four counts, the new one included. If one leaves 1 to 9 patients, the new count is refused.
-2. For longer sums there are too many to try. So it treats all the counts as equations and solves them together, like school algebra. If a new count would leave a solved equation about 1 to 9 patients, it is refused.
-
-The total number of patients counts as an earlier group too. Every refusal uses the same message. The history is shared by everyone who uses the server, and it survives a restart. Choosing the same patients again on the page doesn't clear it. A folder with none of the same patients starts a new one.
-
-**How well it works.** `attack.py` runs 1,200 attacks on the real store. Each one aims at a group of 1 to 9 patients and wins if it learns the exact size.
-
-| Defence | 2 questions | 4 questions | 8 questions | Attacks won |
-|---|---|---|---|---|
-| Refuse counts under 10 | 248 of 400 | 151 of 400 | 66 of 400 | 465 |
-| Also refuse a count close to an earlier one (our first version) | 0 | 5 of 400 | 2 of 400 | 7 |
-| Also solve all counts together | 0 | 0 | 0 | 0 |
-
-`tests/long_sessions.py` is harsher. It asks 100 hostile questions in a row, lab limits included. Then a separate search tries every way to add and subtract up to four of the counts shown. In 36 such sessions (first seeds 0, 1000 and 2000), the under-10 rule alone gave away 6,076 small groups. Our protection gave away none.
-
-**What it still misses.**
-
-- Some sums of more than four counts. A second attacker, not in this repository, used every count of a session at once. It got one small group in 40 sessions of 100 hostile questions.
-- What two equal counts say. Here 215 patients took metformin, and the same 215 have diabetes. So anyone known to take metformin is known to have diabetes. No small group is needed for that.
-- Two servers with separate histories, or one count before and one after the data changes.
-- A refusal is itself a small hint that something small is near.
-- It also refuses some harmless questions, because it can't tell them apart from an attack. In 10 trial sessions of ordinary questions, the version before this one refused 4% of the groups of 10 or more. In 60 hostile sessions both versions showed almost the same number of counts (8,818 and 8,814).
-
-**What a real system would add.** Sign-in, a limit on questions per person, fixed age bands and lab limits instead of any number, small random noise on counts, and a person who reviews unusual patterns.
-
-`ask.py` and `run.py` are tools for the data owner, who already holds the raw files. They keep no history between runs.
-
-## If the clean store were stolen
-
-Made-up IDs and shifted dates are not enough to publish the store. `attack.py` measures why: gender and two diagnoses, each with an age, fit one patient only 74% of the time. Someone who knows that much about a person could find their row. So the store stays with the data owner, and researchers only get counts.
-
-## More
-
-- [DATA_NOTES.md](DATA_NOTES.md): what the real files hold
-
-Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic. The data is not in this repository.
-
-## Source of the medicine names
+Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic, and the data is not in this repository. [DATA_NOTES.md](DATA_NOTES.md) says what we found in the files.
 
 This product uses publicly available data from the U.S. National Library of Medicine (NLM), National Institutes of Health, Department of Health and Human Services. NLM is not responsible for the product and does not endorse or recommend this or any other product. The names are from RxNorm, version of 7 December 2026.

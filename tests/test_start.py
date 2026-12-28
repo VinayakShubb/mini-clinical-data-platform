@@ -3,6 +3,7 @@
 import json
 import socket
 import sys
+from pathlib import Path
 
 import pytest
 from conftest import diabetes, hba1c, metformin, patient
@@ -24,7 +25,7 @@ def steps(tmp_path, monkeypatch):
         return name not in failing
 
     monkeypatch.setattr(sys, "argv", ["start.py", "--data", str(tmp_path)])
-    monkeypatch.setattr(start.venv, "create", lambda *arguments, **options: None)
+    monkeypatch.setattr(start, "PYTHON", Path(sys.executable))
     monkeypatch.setattr(start, "run_quietly", write_down)
     monkeypatch.setattr(start, "page_is_running", lambda: False)
     for name in ("show_pipeline", "show_bad_inputs", "show_attacks"):
@@ -46,6 +47,14 @@ def test_a_failed_set_up_or_pipeline_never_opens_the_page(steps, name, expected)
     with pytest.raises(SystemExit, match="lines above say why"):
         start.main()
     assert done == expected
+
+
+def test_the_first_run_makes_its_own_environment_before_installing(tmp_path, monkeypatch):
+    done = []
+    monkeypatch.setattr(start, "PYTHON", tmp_path / "not made yet")
+    monkeypatch.setattr(start, "run_quietly", lambda work, *arguments, python=None: done.append((arguments[1], python)) or True)
+    assert start.set_up()
+    assert done == [("venv", sys.executable), ("pip", None)]
 
 
 def test_a_folder_too_small_for_the_tests_still_opens_the_page(steps):

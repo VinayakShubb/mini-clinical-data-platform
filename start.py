@@ -12,7 +12,6 @@ import sys
 import textwrap
 import time
 import urllib.request
-import venv
 import webbrowser
 from itertools import count
 from pathlib import Path
@@ -44,20 +43,21 @@ def as_number(patients_or_rows):
 
 def set_up():
     if not PYTHON.is_file():
-        show("Setting up for the first time. This needs internet and about a minute.")
-        venv.create(ENVIRONMENT, with_pip=True)
+        show("Setting up for the first time. This needs internet and one to three minutes.")
+        if not run_quietly("Folder for the packages", "-m", "venv", ENVIRONMENT, python=sys.executable):
+            return False
     # When every package is already there, this takes seconds and needs no internet.
     return run_quietly("Packages", "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
                        "-r", PROJECT / "requirements.txt")
 
 
-def run_quietly(work, *arguments):
-    """Run one command in our own environment and return True if it succeeded.
+def run_quietly(work, *arguments, python=None):
+    """Run one command, normally in our own environment, and return True if it succeeded.
 
     Only its steps and warnings are shown, because a table shows its results later. If it fails, all it said is shown.
     """
     started, said, lines = time.monotonic(), [], Queue()
-    with subprocess.Popen([PYTHON, "-X", "utf8", *arguments], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    with subprocess.Popen([python or PYTHON, "-X", "utf8", *arguments], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           text=True, encoding="utf-8") as program:
         # A thread waits for the next line, so that the loading sign can keep moving.
         Thread(target=pass_on_lines, args=(program, lines), daemon=True).start()
