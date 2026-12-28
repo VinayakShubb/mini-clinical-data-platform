@@ -194,8 +194,6 @@ Made-up IDs and shifted dates are not enough to publish the store. `attack.py` m
 ## More
 
 - [DATA_NOTES.md](DATA_NOTES.md): what the real files hold
-- [DECISIONS.md](DECISIONS.md): each design choice and the reason
-- [AI_LOG.md](AI_LOG.md): what AI did and what it got wrong
 
 Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic. The data is not in this repository.
 
