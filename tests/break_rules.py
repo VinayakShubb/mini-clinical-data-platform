@@ -113,6 +113,8 @@ BREAKS = [
     ("patient_id field accepted", "pipeline/query.py", 'extra="forbid"', 'extra="ignore"', "query"),
     ("page opened after a failed pipeline", "start.py", 'sys.exit("The pipeline stopped', 'print("The pipeline stopped', "start"),
     ("second page started over the first", "start.py", 'sys.exit(f"Something already', 'print(f"Something already', "start"),
+    ("failure of a program not shown", "start.py", 'print("".join(said))', "pass", "start"),
+    ("bad input that got through shown as caught", "start.py", '"   MISSED   "', '"   caught   "', "start"),
 ]
 
 

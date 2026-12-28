@@ -127,6 +127,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--ink); }
 #proof h2 { margin-top: 64px; }
 #attack-section[hidden] + h2 { margin-top: 0; }
 #proof .live h2 { margin-top: 0; }
+#proof .live .button { margin-top: 12px; }
 .defence { margin-top: 28px; }
 .defence header { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; margin-bottom: 8px; }
 .strips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }

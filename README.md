@@ -12,7 +12,7 @@ In PowerShell, from this folder:
 python start.py --data "C:\path\to\coherent-clinical-data-csv"
 ```
 
-It installs the packages in this folder, runs the pipeline, answers the research question in two ways, tests the pipeline with bad inputs, attacks our own counts, and opens the page in your browser. On our laptop this took 2 minutes 24 seconds from a fresh download, 50 seconds of it for installing. Only the first run needs internet, to download the Python packages in `requirements.txt`. The medicine list is already in `rules/`. Stop the page with Ctrl+C. Nothing is uploaded.
+It installs the packages in this folder, runs the pipeline, answers the research question in two ways, tests the pipeline with bad inputs, attacks our own counts, and opens the page in your browser. The terminal shows the results as short tables. Then you can type your own questions or attacks there, or on the page. Without `--data` it asks you for the folder. On our laptop this took 2 minutes 24 seconds from a fresh download, 50 seconds of it for installing. Only the first run needs internet, to download the Python packages in `requirements.txt`. The medicine list is already in `rules/`. Type `stop` or press Ctrl+C to close the page. Nothing is uploaded.
 
 On Linux or a Mac, write `python3 start.py`. We tested this command on Windows 11 only. The separate steps below were also tested on Ubuntu 24.04, but not on a Mac.
 
