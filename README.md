@@ -2,24 +2,36 @@
 
 Turns four raw patient CSV files into one clean, private dataset, and answers research questions with counts of patients. It never returns a patient.
 
-## Set up
+You need Python 3.12 (3.11 works too) and the four files: `patients.csv`, `conditions.csv`, `medications.csv` and `observations.csv`.
 
-You need Python 3.12 (3.11 works too) and the four files: `patients.csv`, `conditions.csv`, `medications.csv` and `observations.csv`. In PowerShell, from this folder:
+## Run everything with one command
+
+In PowerShell, from this folder:
+
+```powershell
+python start.py --data "C:\path\to\coherent-clinical-data-csv"
+```
+
+It installs the packages in this folder, runs the pipeline, answers the research question in two ways, tests the pipeline with bad inputs, attacks our own counts, and opens the page in your browser. On our laptop this took 2 minutes 24 seconds from a fresh download, 50 seconds of it for installing. Only the first run needs internet, to download the Python packages in `requirements.txt`. The medicine list is already in `rules/`. Stop the page with Ctrl+C. Nothing is uploaded.
+
+On Linux or a Mac, write `python3 start.py`. We tested this command on Windows 11 only. The separate steps below were also tested on Ubuntu 24.04, but not on a Mac.
+
+## Set up by hand
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-On Linux or a Mac, use `python3 -m venv .venv`, and write `.venv/bin/python` wherever this page says `.venv\Scripts\python`. Tested on Windows 11 and Ubuntu 24.04, not on a Mac.
+On Linux or a Mac, use `python3 -m venv .venv`, and write `.venv/bin/python` wherever this page says `.venv\Scripts\python`.
 
-## Run everything
+## Run only the pipeline
 
 ```powershell
 .venv\Scripts\python run.py --data "C:\path\to\coherent-clinical-data-csv"
 ```
 
-This takes under a minute on a laptop. It cleans the files, builds the private store, answers the research question, and answers it again with a second, separate program. It stops with an error if any row is unaccounted for or if the two answers differ.
+This takes 40 seconds to 2 minutes on a laptop, depending on how much memory is free. It cleans the files, builds the private store, answers the research question, and answers it again with a second, separate program. It stops with an error if any row is unaccounted for or if the two answers differ.
 
 Any folder with the same four files works. Extra columns are ignored.
 
@@ -84,6 +96,7 @@ The given data breaks few rules, so it can't show that they work. `demo_bad_inpu
 
 | Command (after `.venv\Scripts\python`) | What it does |
 |---|---|
+| `start.py --data "..."` | sets up, runs and tests everything, and opens the page |
 | `check_answer.py --data "..."` | answers the question again with plain Python only |
 | `run.py --data "..." --no-date-shift` | keeps real dates, to show the answer doesn't change |
 | `demo_bad_inputs.py --data "..."` | adds bad rows to a copy of some patients and shows what happens. Needs 10 patients on metformin |
@@ -96,7 +109,7 @@ The given data breaks few rules, so it can't show that they work. `demo_bad_inpu
 | `tests\break_rules.py` | breaks each rule on purpose and checks that a test notices |
 | `tests\long_sessions.py` | asks 1,200 hostile questions and searches for what got through |
 
-Run `demo_bad_inputs.py` and `attack.py` before `api.py` to see their results on the page. Stop the API with Ctrl+C. After a new run from the command line, start it again so that it reads the new store. Choosing a folder on the page does this by itself. To clear the question history, delete `output\questions_answered.jsonl`.
+`start.py` runs these in the right order. By hand, run `demo_bad_inputs.py` and `attack.py` before `api.py` to see their results on the page. Stop the API with Ctrl+C. After a new run from the command line, start it again so that it reads the new store. Choosing a folder on the page does this by itself. To clear the question history, delete `output\questions_answered.jsonl`.
 
 ## Ask a question
 

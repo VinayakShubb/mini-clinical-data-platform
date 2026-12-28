@@ -111,6 +111,8 @@ BREAKS = [
     ("steps of the test copies shown", "demo_bad_inputs.py", "with redirect_stdout(StringIO()):", "if True:", "new_folder"),
     ("blank field skipped", "pipeline/query.py", "strip_whitespace=True, min_length=1", "strip_whitespace=True", "api"),
     ("patient_id field accepted", "pipeline/query.py", 'extra="forbid"', 'extra="ignore"', "query"),
+    ("page opened after a failed pipeline", "start.py", 'sys.exit("The pipeline stopped', 'print("The pipeline stopped', "start"),
+    ("second page started over the first", "start.py", 'sys.exit(f"Something already', 'print(f"Something already', "start"),
 ]
 
 
