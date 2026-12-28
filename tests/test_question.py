@@ -92,6 +92,11 @@ def test_the_earliest_metformin_row_is_the_first_date_whatever_the_file_order(co
     assert count(**rows) == 1
 
 
+@pytest.mark.parametrize("name", ["Glucophage 500 MG Oral Tablet", "Janumet 50/1000 MG Oral Tablet"])
+def test_metformin_written_only_as_a_brand_counts(count, name):
+    assert count(**one_patient(drug={"DESCRIPTION": name})) == 1
+
+
 def test_metformin_inside_a_combination_counts(count):
     assert count(**one_patient(drug={"DESCRIPTION": "metformin 500 MG / sitagliptin 50 MG Oral Tablet"})) == 1
 

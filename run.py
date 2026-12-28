@@ -16,7 +16,9 @@ from pipeline.clean import clean_files
 from pipeline.load import load_files, raw_rows_folder
 from pipeline.privacy import SMALLEST_GROUP, read_or_create_key, write_clean_store
 from pipeline.query import Question, answer, open_store, start_history
-from pipeline.report import answer_as_text, check_totals, count_rows, count_rules, write_report, write_row_files
+from pipeline.report import (
+    answer_as_text, check_totals, count_rows, count_rules, tell, tell_created, write_report, write_row_files
+)
 
 PROJECT = Path(__file__).parent
 RESEARCH_QUESTION = PROJECT / "questions" / "metformin_hba1c.json"
@@ -37,14 +39,19 @@ def build_store(data_folder, output_folder, shift_dates=True):
         new_store = temporary_folder / STORE_NAME
         with duckdb.connect(str(temporary_folder / "staging.duckdb")) as staging:
             staging.execute("SET memory_limit = '2GB'")
+            tell("Step 1 of 5: read the four files")
             load_files(staging, data_folder, temporary_folder)
+            tell("Step 2 of 5: clean every row")
             clean_files(staging)
+            tell("Step 3 of 5: hide who the patients are")
             write_clean_store(staging, new_store, key, shift_dates)
+            tell("Step 4 of 5: check that no row is missing")
             totals = count_rows(staging, new_store)
             rules = count_rules(staging)
             check_totals(totals, rules)
             write_row_files(staging, output_folder)
         shutil.move(new_store, output_folder / STORE_NAME)
+        tell_created(output_folder / STORE_NAME)
     return totals, rules
 
 
@@ -73,6 +80,7 @@ def main():
         second_method = second_process.submit(count_patients, arguments.data)
         shift_dates = not arguments.no_date_shift
         totals, rules = build_store(arguments.data, arguments.output, shift_dates)
+        tell("Step 5 of 5: answer the question in two ways")
         result = answer_research_question(arguments.output / STORE_NAME)
         agrees = same_answer(result, second_method.result())
 

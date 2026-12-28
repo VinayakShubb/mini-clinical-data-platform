@@ -4,6 +4,7 @@ Usage: python api.py, then open http://127.0.0.1:8000
 """
 
 import json
+import mimetypes
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -14,6 +15,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from new_folder import HISTORY_NAME, ask_for_folder, replace_results, run_script
@@ -24,6 +26,9 @@ from run import RESEARCH_QUESTION, STORE_NAME
 PROJECT = Path(__file__).parent
 OUTPUT = PROJECT / "output"
 
+# Some Windows computers call a .js file plain text, and then the browser refuses to run it.
+mimetypes.add_type("text/javascript", ".js")
+
 # One question at a time, so that two questions sent together are also compared with each other.
 one_at_a_time = Lock()
 one_folder_at_a_time = Lock()
@@ -32,6 +37,7 @@ one_folder_at_a_time = Lock()
 @asynccontextmanager
 async def open_store_while_running(app):
     app.state.data_folder = None
+    app.state.progress = []
     open_results()
     yield
     if app.state.store:
@@ -133,13 +139,14 @@ def results():
 def choose_folder():
     """Open a folder window on this computer and run the pipeline on that folder. Nothing is uploaded."""
     with one_folder_at_a_time, TemporaryDirectory() as new_output:
+        app.state.progress = []
         try:
             folder = ask_for_folder()
         except RuntimeError as error:
             raise HTTPException(500, str(error))
         if not folder:
             return {"ready": False, "message": "No folder was chosen, so nothing changed."}
-        problem = run_script("run.py", "--data", folder, "--output", new_output)
+        problem = run_script("run.py", "--data", folder, "--output", new_output, progress=app.state.progress)
         if problem:
             return {"ready": False, "message": problem}
         with one_at_a_time:
@@ -162,14 +169,23 @@ def test_folder():
         commands = [("demo_bad_inputs.py", "--data", app.state.data_folder, "--output", OUTPUT),
                     ("attack.py", "--output", OUTPUT)]
         with ThreadPoolExecutor() as both:
-            problems = [problem for problem in both.map(lambda command: run_script(*command), commands) if problem]
+            problems = [problem for problem in both.map(lambda command: run_script(*command, progress=app.state.progress), commands) if problem]
         app.state.results = read_results()
         return {"problems": problems}
 
 
+@app.get("/progress")
+def progress():
+    """The steps and the new files of the run that is busy, or of the last one. Never a count."""
+    return app.state.progress
+
+
 @app.get("/", include_in_schema=False)
 def page():
-    return FileResponse(PROJECT / "page.html")
+    return FileResponse(PROJECT / "page" / "index.html")
+
+
+app.mount("/page", StaticFiles(directory=PROJECT / "page"))
 
 
 def main():

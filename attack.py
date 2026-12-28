@@ -14,6 +14,7 @@ from pathlib import Path
 from pipeline.guard import new_history, try_to_show
 from pipeline.privacy import SMALLEST_GROUP
 from pipeline.query import Question, answer, everyone, groups_after_each_condition, open_store, start_history
+from pipeline.report import tell_created
 from run import RESEARCH_QUESTION, STORE_NAME
 
 PROJECT = Path(__file__).parent
@@ -154,6 +155,7 @@ def main():
         "singled_out_percent": singled_out,
     }
     (arguments.output / "attack.json").write_text(json.dumps(results), encoding="utf-8")
+    tell_created(arguments.output / "attack.json")
     if any(attack["exposed"]["Also solve all counts together"] for attack in attacks):
         sys.exit("An attack got through the last defence.")
 

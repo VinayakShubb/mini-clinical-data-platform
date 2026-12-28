@@ -1,6 +1,7 @@
 """Choosing a folder on the page. Only the folder window is replaced here, everything after it runs for real."""
 
 import random
+import re
 
 import pytest
 from conftest import diabetes, hba1c, metformin, patient
@@ -126,8 +127,27 @@ def test_a_new_run_removes_the_test_results_of_the_earlier_one(choose, data_fold
 def test_a_crash_is_reported_without_its_text(tmp_path, monkeypatch):
     (tmp_path / "crash.py").write_text("raise ValueError('a private name')", encoding="utf-8")
     monkeypatch.setattr(new_folder, "PROJECT", tmp_path)
-    problem = new_folder.run_script("crash.py")
+    problem = new_folder.run_script("crash.py", progress=[])
     assert "crash.py stopped" in problem and "private" not in problem
+
+
+def test_the_page_can_follow_every_step_and_file_but_sees_no_count(choose):
+    assert choose.client.get("/progress").json() == []
+    choose(names(0, 30))
+    lines = choose.client.get("/progress").json()
+    assert [line[:6] for line in lines if line.startswith("Step")] == [f"Step {number}" for number in range(1, 6)]
+    created = {line.split()[1] for line in lines if line.startswith("Created")}
+    assert created == {"clean.duckdb", "removed_rows.csv", "drug_names.csv", "report.md", "results.json"}
+    assert all(re.fullmatch(r"Step \d of 5: [a-z ]+|Created \S+ \([\d,]+ KB\)", line) for line in lines)
+    choose([], folder="no such folder")
+    assert choose.client.get("/progress").json() == []
+
+
+def test_a_very_long_error_does_not_block_the_run(tmp_path, monkeypatch):
+    (tmp_path / "long.py").write_text("import sys\nsys.stderr.write('x' * 500_000)\nprint('Created a.txt')\nsys.exit(1)", encoding="utf-8")
+    monkeypatch.setattr(new_folder, "PROJECT", tmp_path)
+    progress = []
+    assert len(new_folder.run_script("long.py", progress=progress)) == 500_000 and progress == ["Created a.txt"]
 
 
 def test_a_computer_without_a_folder_window_is_explained(choose, monkeypatch):

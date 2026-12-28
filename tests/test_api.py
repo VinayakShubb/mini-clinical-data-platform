@@ -1,5 +1,6 @@
 import json
 import random
+import re
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -119,7 +120,7 @@ def test_questions_sent_at_the_same_moment_are_still_compared(client):
 
 
 def test_no_address_returns_rows_or_ids(client):
-    assert sorted(client.app.openapi()["paths"]) == ["/choose-folder", "/count", "/names", "/results", "/test-folder", "/understand"]
+    assert sorted(client.app.openapi()["paths"]) == ["/choose-folder", "/count", "/names", "/progress", "/results", "/test-folder", "/understand"]
     for address in ("/names", "/results"):
         assert "patient " not in client.get(address).text
 
@@ -129,8 +130,21 @@ def test_only_common_names_are_listed(client):
     assert listed == {("diagnosis", "44054006"), ("diagnosis", "30"), ("diagnosis", "26"), ("drug", "metformin"), ("lab", "4548-4")}
 
 
-def test_the_page_opens(client):
-    assert "Mini Clinical Data Platform" in client.get("/").text
+def test_the_page_opens_and_needs_no_internet(client):
+    page = client.get("/")
+    assert "Mini Clinical Data Platform" in page.text
+    parts = re.findall(r'(?:src|href)="(/page/[^"]+)"', page.text)
+    scripts = [f"/page/{file.name}" for file in (api.PROJECT / "page").glob("*.js")]
+    assert len(parts) >= 2 and len(scripts) >= 2
+    for address in {*parts, *scripts}:
+        reply = client.get(address)
+        assert reply.status_code == 200 and "http" not in reply.text.replace("http://www.w3.org/2000/svg", "")
+        assert not address.endswith(".js") or reply.headers["content-type"].startswith("text/javascript")
+
+
+@pytest.mark.parametrize("address", ["/page/../api.py", "/page/..%2fapi.py", "/page/%2e%2e/secret/key.txt", "/page/..%5capi.py", "/page/", "/output/results.json"])
+def test_only_the_files_of_the_page_can_be_opened(client, address):
+    assert client.get(address).status_code == 404
 
 
 def test_without_a_store_the_page_opens_and_asks_for_a_folder(tmp_path, monkeypatch):

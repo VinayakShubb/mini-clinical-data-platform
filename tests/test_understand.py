@@ -13,7 +13,7 @@ NAMES = [
     ("diagnosis", "44054006", "Diabetes"), ("diagnosis", "59621000", "Hypertension"), ("diagnosis", "90560007", "Gout"),
     ("diagnosis", "271737000", "Anemia (disorder)"), ("diagnosis", "124171000119105", "Chronic intractable migraine without aura"),
     ("diagnosis", "444814009", "Viral sinusitis (disorder)"), ("diagnosis", "233678006", "Childhood asthma"),
-    ("drug", "metformin", "metformin"), ("drug", "insulin", "insulin"), ("drug", "vitamin b 12", "vitamin b 12"),
+    ("drug", "metformin", "metformin"), ("drug", "insulin", "insulin"), ("drug", "vitamin b12", "vitamin b12"),
     ("drug", "calcium carbonate", "calcium carbonate"),
     ("lab", "4548-4", "Hemoglobin A1c/Hemoglobin.total in Blood"), ("lab", "8480-6", "Systolic Blood Pressure"),
     ("lab", "2339-0", "Glucose"), ("lab", "2345-7", "Glucose [Mass/volume] in Serum or Plasma"),
@@ -50,7 +50,7 @@ def test_the_research_question_typed_as_in_the_brief(store):
         ("patients aged 60 or over on insulin", {"drug": "insulin", "min_age_at_first_drug": 60}),
         ("insulin, 60+ years old", {"drug": "insulin", "min_age_at_first_drug": 60}),
         ("adults over 60 on insulin", {"drug": "insulin", "min_age_at_first_drug": 61}),
-        ("adults on vitamin B12", {"drug": "vitamin b 12", "min_age_at_first_drug": 18}),
+        ("adults on vitamin B12", {"drug": "vitamin b12", "min_age_at_first_drug": 18}),
         ("calcium above 9", {"lab": "49765-1", "lab_above": 9}),
         ("calcium carbonate", {"drug": "calcium carbonate"}),
         ("systolic between 120 and 140", {"lab": "8480-6", "lab_above": 120, "lab_below": 140}),
@@ -85,7 +85,7 @@ def test_a_sentence_we_can_not_answer_exactly_makes_no_question(store, typed):
 def random_question(chance):
     """A question and one of many ways to type it."""
     question, before, after = {}, [], []
-    drug = chance.choice([None, "metformin", "insulin", "vitamin b 12"])
+    drug = chance.choice([None, "metformin", "insulin", "vitamin b12"])
     person = chance.choice(["patients", "people", "women", "men"])
     if person in ("women", "men"):
         question["gender"] = "F" if person == "women" else "M"

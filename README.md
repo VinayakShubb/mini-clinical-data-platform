@@ -23,7 +23,7 @@ This takes under a minute on a laptop. It cleans the files, builds the private s
 
 Any folder with the same four files works. Extra columns are ignored.
 
-**Or choose the folder on the page.** Start `api.py`, open http://127.0.0.1:8000 and press "Choose a folder". The page runs the same command on that folder, shows its results, and then runs the two demos below on it. The files are read where they are. Nothing is uploaded. If a run fails, the page says why and keeps the earlier results.
+**Or use the page.** Start `api.py`, open http://127.0.0.1:8000 and press "Choose a folder". The page runs the same command on that folder and shows each step and each new file while it happens. Then it shows the answer, opens a chat for your own questions, and runs the two demos below on the folder. The files are read where they are. Nothing is uploaded. If a run fails, the page says why and keeps the earlier results. The page needs a browser from 2023 or later, and nothing else to install.
 
 ```powershell
 .venv\Scripts\python api.py
@@ -66,7 +66,11 @@ Every row that is removed gets one reason: the first rule in this list that it b
 
 Blank STOP dates are normal: the illness or the drug continues. Rows that share patient, date and code but differ elsewhere are kept, because we can't tell which one is wrong.
 
-The unit rules are in `rules/lab_rules.csv`, and the brand names in `rules/known_drug_names.csv`. A lab test without a rule keeps the unit it uses most often in that folder.
+The unit rules are in `rules/lab_rules.csv`. A lab test without a rule keeps the unit it uses most often in that folder.
+
+**How a drug name is read.** `rules/rxnorm_names.csv` holds 20,523 ingredient and brand names from RxNorm, the official US list of medicines. We take out the strengths, look the name up, and drop the last word until it is found: "metformin hydrochloride extended release oral tablet" ends at "metformin", and "glucophage oral tablet" at the brand Glucophage, which is metformin. `rules/our_drug_names.csv` holds six names that need our own rule. A name in neither list is kept as written, never guessed.
+
+We checked the result against RxNorm's own answer for each drug code. Of the 164 names in the given data, 161 match. Two are insulins, which we group on purpose. In the third, the name says captopril and the code means another drug, and we go by the name. Of 300 random US medicines, 289 match. The rest are mostly vaccines and acids with a second name. Brands sold only outside the US, such as Crocin, are not in the list.
 
 The given data breaks few rules, so it can't show that they work. `demo_bad_inputs.py` and the tests do that.
 
@@ -80,6 +84,7 @@ The given data breaks few rules, so it can't show that they work. `demo_bad_inpu
 | `attack.py` | attacks our own counts 1,200 times and compares three defences, about 30 seconds |
 | `ask.py questions\metformin_hba1c.json` | asks one question from a file |
 | `api.py` | starts the API and the page at http://127.0.0.1:8000 |
+| `update_drug_names.py` | gets the newest RxNorm names. Needs internet and about 15 minutes. Nothing else here goes online |
 | `-m pytest` | runs the tests |
 | `-m pytest --data "..."` | also searches the real output for names, IDs, addresses and birth dates |
 | `tests\break_rules.py` | breaks each rule on purpose and checks that a test notices |
@@ -127,7 +132,7 @@ clean store
    |  guard.py       refuses small groups, and counts that would give one away
    |  understand.py  turns typed words into a question, with number_words.py
    v
-run.py, ask.py, api.py
+run.py, ask.py, api.py with the page in page/
 ```
 
 ## What happened to every source column
@@ -187,3 +192,7 @@ Made-up IDs and shifted dates are not enough to publish the store. `attack.py` m
 - [AI_LOG.md](AI_LOG.md): what AI did and what it got wrong
 
 Data: Coherent Data Set, MITRE, CC BY 4.0. All patients are synthetic. The data is not in this repository.
+
+## Source of the medicine names
+
+This product uses publicly available data from the U.S. National Library of Medicine (NLM), National Institutes of Health, Department of Health and Human Services. NLM is not responsible for the product and does not endorse or recommend this or any other product. The names are from RxNorm, version of 7 December 2026.

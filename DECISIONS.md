@@ -56,7 +56,7 @@ These win over PROJECT.md where they differ.
 
 **19. The secret key is ours to lose.** Without the key the same patients get new IDs in the next run. If it leaks, anyone who also has the raw patient IDs can match them to the made-up ones.
 
-**20. One plain web page was added.** PROJECT.md section 12 left it out. The project owner asked what to show at the end, and the page makes the demo easier to follow. It is one HTML file with no framework, and it shows only what the API already returns.
+**20. One plain web page was added.** (Replaced by entry 43.) PROJECT.md section 12 left it out. The project owner asked what to show at the end, and the page makes the demo easier to follow. It is one HTML file with no framework, and it shows only what the API already returns.
 
 **21. The API reads the store and the report together when it starts.** Windows lets an open DuckDB file be deleted, so a new run can't be blocked while the API runs. Reading both at once stops a new report from appearing next to an old store.
 
@@ -74,7 +74,7 @@ These win over PROJECT.md where they differ.
 
 **27. The clean store is not for publishing.** Gender and two diagnoses with ages single out a patient 74% of the time. Turned down: removing ages and exact dates, because the research question needs both.
 
-**28. The page is drawn as ECG paper.** The falling line is the count after each condition, to scale. Each small square is one attack, and an inked square is an attack that won. Turned down: a chart library, which would need an internet connection or another package.
+**28. The page is drawn as ECG paper.** (Replaced by entry 43.) The falling line is the count after each condition, to scale. Each small square is one attack, and an inked square is an attack that won. Turned down: a chart library, which would need an internet connection or another package.
 
 ## Decisions after adding the folder button
 
@@ -107,3 +107,9 @@ These win over PROJECT.md where they differ.
 **40. A blank field is an error.** `{"drug": " ", "lab": "4548-4"}` used to count everyone with the lab test, which is another question.
 
 **41. The bad input demo needs at least 10 patients on metformin.** It adds one bad row per patient, so "Removed 5 of 5 rows" would show a group of 5.
+
+## Medicine names and the new page
+
+**42. Drug names are looked up in RxNorm, the official US list, saved as a file.** Our own list of 20 names was written by AI, and our word rules read only 77% of 17,669 official names into official ingredients. Now it is 96%, and a judge can check the source. Turned down: asking RxNorm during a run (needs internet), letting AI guess (a wrong guess gives a wrong count), and taking ingredients from RxNorm's product names in one request (wrong for about 1 brand in 60).
+
+**43. The page has one screen per step: data, pipeline, answer, chat, proof.** The project owner found the ECG drawing confusing and asked for this order. The pipeline screen shows the real steps, which `run.py` prints, and never exact counts. Turned down: a framework such as React, because the judges would have to install Node.js, and sending the files to the server, because that makes a second copy of raw patient data.

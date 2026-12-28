@@ -1,6 +1,7 @@
 """Answer the research question a second time with plain Python, to check the pipeline.
 
 It shares no code with the pipeline, doesn't use DuckDB, and reads each file line by line.
+Both read the same official list of medicine names.
 
 Usage: python check_answer.py --data "path\\to\\folder"
 """
@@ -15,6 +16,7 @@ DIABETES = "44054006"
 HBA1C = "4548-4"
 ADULT_AGE = 18
 HBA1C_LIMIT = 5.7
+MEDICINE_NAMES = Path(__file__).parent / "rules" / "rxnorm_names.csv"
 
 
 def read_rows(path):
@@ -38,6 +40,12 @@ def read_date(written):
 def age_on(birth_date, day):
     birthday_still_to_come = (day.month, day.day) < (birth_date.month, birth_date.day)
     return day.year - birth_date.year - birthday_still_to_come
+
+
+def pattern_for_metformin():
+    """The word itself, and every brand with metformin in it, such as Glucophage."""
+    names = [row["written_as"] for row in read_rows(MEDICINE_NAMES) if "metformin" in row["ingredients"].split("; ")]
+    return re.compile(r"\b(" + "|".join(re.escape(name) for name in names) + r")\b")
 
 
 def read_birth_dates(data_folder):
@@ -82,9 +90,10 @@ def count_patients(data_folder):
         if row["CODE"] == DIABETES and valid_date(row, "START", birth_dates):
             diabetes_patients.add(row["PATIENT"])
 
+    metformin = pattern_for_metformin()
     first_metformin = {}
     for row in read_rows(data_folder / "medications.csv"):
-        if "metformin" in row["DESCRIPTION"].lower():
+        if metformin.search(row["DESCRIPTION"].lower()):
             start = valid_date(row, "START", birth_dates)
             if start and start < first_metformin.get(row["PATIENT"], date.max):
                 first_metformin[row["PATIENT"]] = start

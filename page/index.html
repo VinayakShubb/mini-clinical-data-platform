@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Clinical Data Platform</title>
+<link rel="stylesheet" href="/page/style.css">
+<script type="module" src="/page/main.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#data">Mini Clinical Data Platform</a>
+  <nav aria-label="Steps">
+    <a href="#data">1 Data</a>
+    <a href="#pipeline" aria-disabled="true">2 Pipeline</a>
+    <a href="#answer" aria-disabled="true">3 Answer</a>
+    <a href="#chat" aria-disabled="true">4 Chat</a>
+    <a href="#proof" aria-disabled="true">Proof</a>
+  </nav>
+</header>
+
+<main>
+  <section id="data" class="start">
+    <div>
+      <h1>Choose a folder of patient records</h1>
+      <p class="lead">We clean the records and hide who everyone is. Then you can ask questions and get counts, never names.</p>
+      <div class="actions">
+        <button id="choose-folder">Choose a folder</button>
+        <a class="button quiet" id="last-run" href="#answer" hidden>Show the last run</a>
+      </div>
+      <p id="folder-status" role="status"></p>
+      <p class="soft">The files are read on this computer. Nothing goes to the internet.</p>
+    </div>
+    <div>
+      <h2 class="small">The folder needs these four files</h2>
+      <ul class="canisters">
+        <li><b>patients.csv</b><span>who they are</span></li>
+        <li><b>conditions.csv</b><span>their illnesses</span></li>
+        <li><b>medications.csv</b><span>their medicines</span></li>
+        <li><b>observations.csv</b><span>their test results</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="pipeline" hidden>
+    <h1 id="now" aria-live="polite"></h1>
+    <ol class="tube" id="tube"></ol>
+    <div class="actions">
+      <a class="button" id="see-answer" href="#answer" hidden>See the answer</a>
+      <a class="button" id="try-again" href="#data" hidden>Choose another folder</a>
+      <p id="run-status" role="status"></p>
+    </div>
+    <div class="bench">
+      <div>
+        <h2>What happens to one record</h2>
+        <div class="record" id="record"></div>
+        <p class="soft">This person is made up for this page. Nothing here comes from your folder.</p>
+      </div>
+      <div>
+        <h2>Files made</h2>
+        <ul class="shelf" id="shelf"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="answer" hidden>
+    <p class="lead">How many adults with type 2 diabetes had an HbA1c above 5.7% after they first took metformin?</p>
+    <h1 id="headline"></h1>
+    <div id="steps"></div>
+    <ul class="checks" id="checks"></ul>
+    <div class="actions">
+      <a class="button" href="#chat">Ask your own question</a>
+      <a class="button quiet" href="#proof">See the proof</a>
+    </div>
+  </section>
+
+  <section id="chat" class="talk" hidden>
+    <h1 class="hidden-title">Ask in your own words</h1>
+    <ol class="messages" id="messages" aria-live="polite"></ol>
+    <div class="composer">
+      <div class="choices" id="examples"></div>
+      <form class="say" id="say">
+        <input name="text" type="text" maxlength="300" autocomplete="off" aria-label="Your question" placeholder="women with diabetes on metformin">
+        <button>Ask</button>
+      </form>
+      <details>
+        <summary>Or fill in a form</summary>
+        <form class="fields" id="form">
+          <label>Diagnosis <select name="diagnosis"><option value="">Any</option></select></label>
+          <label>Drug <select name="drug"><option value="">Any</option></select></label>
+          <label>Youngest age at first dose <input name="min_age_at_first_drug" type="number" min="0" max="90" step="1"></label>
+          <label>Gender <select name="gender"><option value="">Any</option><option value="F">Female</option><option value="M">Male</option></select></label>
+          <label>Lab test <select name="lab"><option value="">None</option></select></label>
+          <label>Result above <input name="lab_above" type="number" step="any"></label>
+          <label>Result below <input name="lab_below" type="number" step="any"></label>
+          <label class="tick"><input name="lab_after_first_drug" type="checkbox"> Test after the first dose</label>
+          <button>Count patients</button>
+        </form>
+      </details>
+    </div>
+  </section>
+
+  <section id="proof" hidden>
+    <div id="attack-section" hidden>
+      <h1 id="attack-title"></h1>
+      <p>Counts that are each allowed can be added and subtracted until only a few patients are left. Every small square is one attack like that. A filled square is an attack that won: it learned the exact size of a group of 1 to 9 patients.</p>
+      <div id="defences"></div>
+      <div class="live" id="live">
+        <div>
+          <h2>Run one attack now</h2>
+          <p>This sends four real questions to this page's own API. The first two rules above would answer all four, and one small sum would then give the size of a small group.</p>
+          <button id="run-attack">Run the attack</button>
+        </div>
+        <div aria-live="polite"><ol class="sum" id="sum"></ol><p id="verdict"></p></div>
+      </div>
+    </div>
+
+    <h2>Every row is accounted for</h2>
+    <p>Rows read equal rows kept plus rows removed, in each file.</p>
+    <div class="scroll" id="files"></div>
+    <div class="scroll" id="rules"></div>
+    <p class="soft" id="untouched"></p>
+
+    <div id="bad-section" hidden>
+      <h2>Bad inputs we added on purpose</h2>
+      <p id="copies"></p>
+      <div class="scroll" id="bad"></div>
+    </div>
+
+    <h2>What this can't stop</h2>
+    <div class="limits">
+      <div id="stolen" hidden><h3>A stolen dataset</h3><p id="stolen-text"></p></div>
+      <div><h3>A very long attack</h3><p>No sum of up to four counts can give a small group away, because each one is tried. A longer sum got one through in 40 sessions of 100 hostile questions. A real system would also limit how many questions one person can ask.</p></div>
+      <div><h3>What a refusal says</h3><p>A refusal has one wording for every reason, but it still hints that something small is near.</p></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -42,6 +42,15 @@ CHANGES = [
 ]
 
 
+def tell(text):
+    """Print right away, so that the page can follow a run while it is busy."""
+    print(text, flush=True)
+
+
+def tell_created(file):
+    tell(f"Created {file.name} ({file.stat().st_size / 1024:,.0f} KB)")
+
+
 def count_rows(staging, store_path):
     """Rows read, kept and removed per file. Kept rows are counted in the finished clean store."""
     staging.execute("ATTACH ? AS finished (READ_ONLY)", [str(store_path)])
@@ -89,6 +98,7 @@ def write_row_files(staging, output_folder):
         "ORDER BY lower(drug_name), drug_name",
     }.items():
         staging.execute(f"COPY ({sql}) TO ? (HEADER)", [str(output_folder / file_name)])
+        tell_created(output_folder / file_name)
 
 
 def answer_as_text(result):
@@ -107,6 +117,7 @@ def write_report(output_folder, totals, rules, result, second_method_agrees, dat
               f"Second method gives the same number: {'yes' if second_method_agrees else 'NO'}", "",
               f"Dates shifted: {'yes' if dates_shifted else 'no'}", ""]
     (output_folder / "report.md").write_text("\n".join(lines), encoding="utf-8")
+    tell_created(output_folder / "report.md")
     write_results_for_researchers(output_folder, totals, rules, result, second_method_agrees, dates_shifted)
 
 
@@ -124,6 +135,7 @@ def write_results_for_researchers(output_folder, totals, rules, result, second_m
         "dates_shifted": dates_shifted,
     }
     (output_folder / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    tell_created(output_folder / "results.json")
 
 
 def hide_small(value):

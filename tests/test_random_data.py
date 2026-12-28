@@ -16,7 +16,8 @@ STARTS = ["2010-03-10T23:59:59Z", "2010-03-10 08:00", "2010-03-11T00:00:00Z", "2
 TEST_DATES = ["2010-03-10T23:59:59Z", "2010-03-11T00:00:00Z", "2009-01-01", "2010-13-01", "", "2999-01-01"]
 VALUES = ["5.7", "5.70", "5.71", "5.699", "38", "39", "48", "2", "1.9", "25", "25.1", "", "high", "nan", "1e1", "-6"]
 UNITS = ["mmol/mol", "", "mg"]
-DRUGS = ["metFORMIN 500 MG / sitagliptin 50 MG Oral Tablet", "Aspirin 81 MG Oral Tablet", ""]
+DRUGS = ["metFORMIN 500 MG / sitagliptin 50 MG Oral Tablet", "Glucophage 500 MG Oral Tablet",
+         "Aspirin 81 MG Oral Tablet", ""]
 
 
 def random_rows(seed):

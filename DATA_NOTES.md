@@ -84,7 +84,9 @@ All other columns have no blanks. That includes every patient ID, code, start da
 - Some names give only a brand: Camila, Errin, Estrostep Fe, Jolivette, Kyleena, Levora, Liletta, Mirena, Natazia, Norinyl, NuvaRing, Ortho Tri-Cyclen, Seasonique, Trinessa, Verzenio, Yaz.
 - Some have extra text: "NDA020503 200 ACTUAT Albuterol ...", "Carbamazepine[Tegretol]", "Pulmozyme (Dornase Alfa)".
 
-**So the pipeline will** ignore case, split on "/", strip strengths, forms and salts, and use a small brand list for names with no ingredient.
+- One name and its code disagree. "Captopril 25 MG Oral Tablet" (175 rows) has code 833036, which RxNorm gives to acetaminophen with hydrocodone. We go by the name, and no question uses a drug code.
+
+**So the pipeline will** ignore case, split on "/", strip strengths, and look each name up in the official US list of medicines.
 
 ## 7. HbA1c (4548-4)
 

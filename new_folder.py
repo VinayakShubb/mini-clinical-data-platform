@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryFile
 
 from pipeline.query import everyone, open_store
 from run import STORE_NAME, TEST_RESULTS
@@ -33,16 +34,22 @@ def ask_for_folder():
     return window.stdout.strip()
 
 
-def run_script(name, *arguments):
-    """Run one of our commands. Return what went wrong, or None."""
-    finished = subprocess.run([sys.executable, "-X", "utf8", str(PROJECT / name), *map(str, arguments)],
-                              capture_output=True, text=True, encoding="utf-8")
-    if finished.returncode == 0:
-        return None
-    if "Traceback" in finished.stderr:
+def run_script(name, *arguments, progress):
+    """Run one of our commands, and add its steps and new files to `progress`. Return what went wrong, or None."""
+    command = [sys.executable, "-X", "utf8", str(PROJECT / name), *map(str, arguments)]
+    # Errors go to a file, because a program can get stuck when two outputs wait to be read.
+    with TemporaryFile("w+", encoding="utf-8") as errors:
+        with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=errors, text=True, encoding="utf-8") as running:
+            # The other lines hold exact counts for the data owner, so they stay off the page.
+            progress.extend(line.strip() for line in running.stdout if line.startswith(("Step ", "Created ")))
+        if running.returncode == 0:
+            return None
+        errors.seek(0)
+        problem = errors.read().strip()
+    if "Traceback" in problem:
         # A crash can quote a value from the data, so its text stays off the page.
         return f"{name} stopped on an error we didn't expect. Run it in a terminal to see why."
-    return finished.stderr.strip()
+    return problem
 
 
 def replace_results(new_output, output, old_store):

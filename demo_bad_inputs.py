@@ -15,7 +15,7 @@ from check_answer import count_patients
 from pipeline.load import raw_rows_folder
 from pipeline.privacy import SMALLEST_GROUP
 from pipeline.query import Question, answer, open_store, start_history
-from pipeline.report import hide_small
+from pipeline.report import hide_small, tell_created
 from run import PROJECT, STORE_NAME, answer_research_question, build_store, same_answer
 
 FILES = ["patients", "conditions", "medications", "observations"]
@@ -188,6 +188,7 @@ def main():
     results = {"outcomes": outcomes, "answer_clean_copy": answers[0], "answer_bad_copy": answers[1]}
     arguments.output.mkdir(parents=True, exist_ok=True)
     (arguments.output / "bad_inputs.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+    tell_created(arguments.output / "bad_inputs.json")
     if answers[0] != answers[1] or not all(outcome["caught"] for outcome in outcomes):
         sys.exit("At least one bad input got through.")
     print("Every bad input was caught, and both methods agree on both copies.")

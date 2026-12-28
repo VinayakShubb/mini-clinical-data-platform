@@ -22,7 +22,7 @@ Tool: an AI coding assistant. The plan (`PROJECT.md`), our private checklist, th
 
 ## Checkpoints 2 to 5: build (27 December 2026)
 
-**Written by AI:** all code in `pipeline/`, `run.py`, `ask.py`, `api.py`, `check_answer.py`, `demo_bad_inputs.py`, `page.html`, the files in `rules/` and `questions/`, all tests, `README.md`, and the first draft of `ONE_PAGE.md`.
+**Written by AI:** all code in `pipeline/`, `run.py`, `ask.py`, `api.py`, `check_answer.py`, `demo_bad_inputs.py`, the first page, the files in `rules/` and `questions/`, all tests, `README.md`, and the first draft of `ONE_PAGE.md`.
 
 **From the project owner:** the go-ahead to build all steps in one go, the request to build in small steps with a commit for each, the request for heavy testing, and the question of what to show at the end, which led to the web page.
 
@@ -109,3 +109,16 @@ Numbers 2 to 5 were found by reading the code again, before the first commit. Te
 7. The README didn't explain the cleaning rules with their row counts, which the brief asks for.
 8. A new test passed even without the check it was written for. `tests/break_rules.py` found that.
 9. On a folder that already held bad rows, `demo_bad_inputs.py` copied one of them as its example and reported "MISSED", although the rows were removed for another reason. Found by planting 437 bad rows in a folder of other patients. The pipeline counted every kind exactly, and the answer didn't change.
+
+## Medicine names and the new page (28 December 2026)
+
+**From the project owner:** the question why a hand-written brand list is needed at all, the idea to use the RxNorm dictionary instead, and the request to check every name online. Also the design of the page: choose data, watch the pipeline and its files, see the answer, then chat. The ECG drawing, which was AI's idea, was rejected because it was hard to understand.
+
+**Written by AI:** the lookup in `pipeline/drug_names.py`, `update_drug_names.py`, the files in `page/`, and their tests.
+
+**What AI got wrong**
+
+1. AI had said that a drug the project had never seen would work. That was tested with one easy name. On 17,669 official names, only 77% were read well: "sodium fluoride" became "fluoride". The official list fixed most of it.
+2. `check_answer.py` looked only for the word "metformin". A patient whose record says "Glucophage" would have been missed by the second method.
+3. The first version of the new lookup turned "sodium hyaluronate" into "sodium". Comparing with RxNorm's answers found it.
+4. In the new chat, two quick questions could get their answers in the wrong order.

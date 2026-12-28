@@ -8,37 +8,51 @@ RULES = Path(__file__).parent.parent / "rules"
 
 BRAND_IN_BRACKETS = re.compile(r"\[.*?\]")
 APPROVAL_NUMBER = re.compile(r"\bnda\d+")
-STRENGTH = re.compile(r"\d[\d.,/+]*\s*(mg|mcg|g|ml|unt|hr|actuat|day)\b(/(mg|ml|hr|actuat|day)\b)?")
+UNITS = "mg|mcg|g|ml|meq|mci|mmol|unt|hr|actuat|day"
+STRENGTH = re.compile(rf"\d[\d.,/+]*\s*({UNITS})\b(/({UNITS})\b)?")
 # Strengths written without a unit, such as 0.15/30 or 1+50.
 BARE_STRENGTH = re.compile(r"\d[\d.]*[/+][\d.]+")
+# Newer drugs carry four letters for the maker, as in trastuzumab-oysk.
+MAKER_LETTERS = re.compile(r"(?<=[a-z])-[a-z]{4}\b")
 
 
-def read_known_names():
-    with open(RULES / "known_drug_names.csv", encoding="utf-8", newline="") as file:
+def read_names(file_name):
+    with open(RULES / file_name, encoding="utf-8", newline="") as file:
         return {row["written_as"]: row["ingredients"].split("; ") for row in csv.DictReader(file)}
 
 
-def read_extra_words():
-    return set((RULES / "words_to_drop.txt").read_text(encoding="utf-8").split())
-
-
-KNOWN_NAMES = read_known_names()
-EXTRA_WORDS = read_extra_words()
+OUR_NAMES = read_names("our_drug_names.csv")
+# Every ingredient and brand in RxNorm, the official US list. update_drug_names.py makes this file.
+OFFICIAL_NAMES = read_names("rxnorm_names.csv")
+EXTRA_WORDS = set((RULES / "words_to_drop.txt").read_text(encoding="utf-8").split())
 
 
 def ingredients_of(drug_name):
-    name = drug_name.lower()
-    for pattern in (BRAND_IN_BRACKETS, APPROVAL_NUMBER, STRENGTH, BARE_STRENGTH):
-        name = pattern.sub(" ", name)
     ingredients = set()
-    for part in name.split("/"):
+    for part in without_strengths(drug_name).split("/"):
         ingredients.update(ingredients_in_part(part))
     return sorted(ingredients)
 
 
+def without_strengths(drug_name):
+    name = drug_name.lower()
+    for pattern in (BRAND_IN_BRACKETS, APPROVAL_NUMBER, STRENGTH, BARE_STRENGTH):
+        name = pattern.sub(" ", name)
+    return name
+
+
 def ingredients_in_part(part):
-    for written_as, ingredients in KNOWN_NAMES.items():
+    for written_as, ingredients in OUR_NAMES.items():
         if re.search(rf"\b{re.escape(written_as)}\b", part):
             return ingredients
-    words = [word for word in part.split() if word not in EXTRA_WORDS]
-    return [" ".join(words)] if words else []
+    words = part.replace(",", " ").split()
+    # The medicine comes first, then the salt and the form. So drop words from the end until the name is known.
+    for length in range(len(words), 0, -1):
+        name = " ".join(words[:length])
+        if name not in OFFICIAL_NAMES:
+            name = MAKER_LETTERS.sub("", name)
+        # "sodium hyaluronate" must not end as "sodium".
+        if name in OFFICIAL_NAMES and name not in EXTRA_WORDS:
+            return OFFICIAL_NAMES[name]
+    name = " ".join(word for word in words if word not in EXTRA_WORDS)
+    return [name] if name else []
