@@ -123,3 +123,6 @@ Numbers 2 to 5 were found by reading the code again, before the first commit. Te
 3. The first version of the new lookup turned "sodium hyaluronate" into "sodium". Comparing with RxNorm's answers found it.
 4. In the new chat, two quick questions could get their answers in the wrong order.
 5. The page counted 8 new files where there are 7, because the bad input demo also reported the files of its own copies. Found by running a fresh copy of the project.
+6. An unknown drug name lowered the answer without any warning. AI had written this down as a limit and left it there. The project owner asked what happens when the judges use other data, and the test for that question showed it: 57 instead of 66.
+7. The first version of the warning told people to add the name to our own list, but `check_answer.py` didn't read that list. Following the advice would have made the two methods disagree. Found by following it.
+8. The new warning crashed on a report without that rule. An older privacy test found it.

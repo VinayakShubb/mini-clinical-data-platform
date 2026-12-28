@@ -11,7 +11,7 @@ async function readResults() {
   return response.ok ? response.json() : null;
 }
 
-function showAnswer({ answer, second_method_agrees, dates_shifted }) {
+function showAnswer({ answer, second_method_agrees, dates_shifted, has_unknown_drugs }) {
   place("headline").textContent = answer.count == null
     ? "Fewer than 10, so we don't say how many"
     : `${shown(answer.count)} patients`;
@@ -19,6 +19,10 @@ function showAnswer({ answer, second_method_agrees, dates_shifted }) {
   place("checks").replaceChildren(
     element("li", second_method_agrees ? "✓ Counted again by a second program that shares no code" : "✗ The second program gives another number"),
     element("li", dates_shifted ? "✓ Every patient's dates are shifted" : "Dates are not shifted in this run"));
+  if (has_unknown_drugs) {
+    place("checks").append(element("li", "! Some medicine names are in no list, so this count can be too low. "
+      + "drug_names.csv marks them with NO.", "warning"));
+  }
 }
 
 async function showResults() {

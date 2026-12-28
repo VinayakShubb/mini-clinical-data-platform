@@ -23,6 +23,8 @@ REMOVAL_REASONS = {
 BAD_STOP = "STOP IS NOT NULL AND (calendar_date(STOP) IS NULL OR calendar_date(STOP) < event_date)"
 OLD_AGE = f"age_on(birth_date, event_date) = {OLDEST_AGE_SHOWN}"
 
+UNKNOWN_DRUG = "drug name in no list, kept as written"
+
 # Rules that keep the row but change it: file, what was done, and which kept rows it touched.
 CHANGES = [
     ("patients", "birth date blank or unusable, age unknown", "birth_date IS NULL"),
@@ -31,6 +33,7 @@ CHANGES = [
     ("medications", "timestamp cut to its date", "length(START) > 10"),
     ("medications", "STOP before START or unreadable, STOP left blank", BAD_STOP),
     ("medications", "drug name replaced by its ingredients", "DESCRIPTION IS NOT NULL"),
+    ("medications", UNKNOWN_DRUG, "DESCRIPTION IN (SELECT drug_name FROM drug_names WHERE NOT is_official)"),
     ("medications", "age 90 or over, stored as 90", OLD_AGE),
     ("observations", "timestamp cut to its date", "length(DATE) > 10"),
     ("observations", "unit label corrected, number unchanged",
@@ -94,11 +97,24 @@ def write_row_files(staging, output_folder):
     """The log never holds the bad value, because a bad value can itself be a name or a birth date."""
     for file_name, sql in {
         "removed_rows.csv": "SELECT file, file_row, reason FROM removed_rows ORDER BY file, file_row",
-        "drug_names.csv": "SELECT drug_name, array_to_string(ingredients, ' + ') AS ingredients FROM drug_names "
+        "drug_names.csv": "SELECT drug_name, array_to_string(ingredients, ' + ') AS ingredients, "
+        "if(is_official, 'yes', 'NO') AS in_official_list FROM drug_names "
         "ORDER BY lower(drug_name), drug_name",
     }.items():
         staging.execute(f"COPY ({sql}) TO ? (HEADER)", [str(output_folder / file_name)])
         tell_created(output_folder / file_name)
+
+
+def unknown_drug_rows(rules):
+    return sum(rule["rows"] for rule in rules if rule["rule"] == UNKNOWN_DRUG)
+
+
+def warn_about_unknown_drugs(rules):
+    """Both methods read the same list of names, so they agree even when a misspelled drug makes both too low."""
+    rows = unknown_drug_rows(rules)
+    if rows:
+        tell(f"CHECK THIS: {rows:,} medication rows have a drug name that is in no list, so a count can be too low. "
+             "drug_names.csv marks them with NO. Add the right name to rules/our_drug_names.csv and run again.")
 
 
 def answer_as_text(result):
@@ -131,6 +147,8 @@ def write_results_for_researchers(output_folder, totals, rules, result, second_m
         "rules": [{**rule, "rows": HIDDEN if rule["file"] in hidden_files else hide_small(rule["rows"])}
                   for rule in rules],
         "answer": result,
+        # Only yes or no, because the number of rows can be a small one.
+        "has_unknown_drugs": unknown_drug_rows(rules) > 0,
         "second_method_agrees": second_method_agrees,
         "dates_shifted": dates_shifted,
     }

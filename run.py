@@ -17,7 +17,8 @@ from pipeline.load import load_files, raw_rows_folder
 from pipeline.privacy import SMALLEST_GROUP, read_or_create_key, write_clean_store
 from pipeline.query import Question, answer, open_store, start_history
 from pipeline.report import (
-    answer_as_text, check_totals, count_rows, count_rules, tell, tell_created, write_report, write_row_files
+    answer_as_text, check_totals, count_rows, count_rules, tell, tell_created, warn_about_unknown_drugs, write_report,
+    write_row_files
 )
 
 PROJECT = Path(__file__).parent
@@ -88,6 +89,7 @@ def main():
     for total in totals:
         print(f"{total['file']}: {total['read']:,} rows read = {total['kept']:,} kept + {total['removed']:,} removed")
     print(answer_as_text(result))
+    warn_about_unknown_drugs(rules)
     print(f"Dates shifted: {'yes' if shift_dates else 'no'}")
     print(f"Report: {arguments.output / 'report.md'}")
     if not agrees:

@@ -1,6 +1,6 @@
 import pytest
 
-from pipeline.drug_names import OFFICIAL_NAMES, ingredients_of
+from pipeline.drug_names import OFFICIAL_NAMES, are_official, ingredients_of
 from update_drug_names import names_to_save
 
 
@@ -42,6 +42,20 @@ def test_metformin_beside_a_known_name_is_still_found():
 
 def test_a_name_with_only_strength_and_form_has_no_ingredient():
     assert ingredients_of("500 MG Oral Tablet") == []
+
+
+@pytest.mark.parametrize(
+    "drug_name, official",
+    [
+        ("Glucophage 500 MG Oral Tablet", True),
+        ("insulin glargine 100 UNT/ML", True),
+        ("Metfromin 500 MG Oral Tablet", False),
+        ("Metformin 500 MG / Metfromin 5 MG Oral Tablet", False),
+        ("500 MG Oral Tablet", False),
+    ],
+)
+def test_a_name_that_is_in_no_list_is_noticed(drug_name, official):
+    assert are_official(ingredients_of(drug_name)) == official
 
 
 def test_names_to_save():

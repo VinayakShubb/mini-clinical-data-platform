@@ -24,6 +24,7 @@ def read_names(file_name):
 OUR_NAMES = read_names("our_drug_names.csv")
 # Every ingredient and brand in RxNorm, the official US list. update_drug_names.py makes this file.
 OFFICIAL_NAMES = read_names("rxnorm_names.csv")
+OFFICIAL_INGREDIENTS = {ingredient for names in (OUR_NAMES, OFFICIAL_NAMES) for found in names.values() for ingredient in found}
 EXTRA_WORDS = set((RULES / "words_to_drop.txt").read_text(encoding="utf-8").split())
 
 
@@ -32,6 +33,11 @@ def ingredients_of(drug_name):
     for part in without_strengths(drug_name).split("/"):
         ingredients.update(ingredients_in_part(part))
     return sorted(ingredients)
+
+
+def are_official(ingredients):
+    """False for a spelling mistake or a brand that is in no list. Such a name is kept as written, and never guessed."""
+    return bool(ingredients) and OFFICIAL_INGREDIENTS.issuperset(ingredients)
 
 
 def without_strengths(drug_name):

@@ -1,7 +1,7 @@
 """Answer the research question a second time with plain Python, to check the pipeline.
 
 It shares no code with the pipeline, doesn't use DuckDB, and reads each file line by line.
-Both read the same official list of medicine names.
+Both read the same two lists of medicine names.
 
 Usage: python check_answer.py --data "path\\to\\folder"
 """
@@ -16,7 +16,7 @@ DIABETES = "44054006"
 HBA1C = "4548-4"
 ADULT_AGE = 18
 HBA1C_LIMIT = 5.7
-MEDICINE_NAMES = Path(__file__).parent / "rules" / "rxnorm_names.csv"
+RULES = Path(__file__).parent / "rules"
 
 
 def read_rows(path):
@@ -44,7 +44,8 @@ def age_on(birth_date, day):
 
 def pattern_for_metformin():
     """The word itself, and every brand with metformin in it, such as Glucophage."""
-    names = [row["written_as"] for row in read_rows(MEDICINE_NAMES) if "metformin" in row["ingredients"].split("; ")]
+    names = [row["written_as"] for file in ("rxnorm_names.csv", "our_drug_names.csv") for row in read_rows(RULES / file)
+             if "metformin" in row["ingredients"].split("; ")]
     return re.compile(r"\b(" + "|".join(re.escape(name) for name in names) + r")\b")
 
 

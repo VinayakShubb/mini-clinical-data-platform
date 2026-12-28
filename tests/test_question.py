@@ -5,6 +5,8 @@ from datetime import date, timedelta
 import pytest
 from conftest import diabetes, hba1c, metformin, patient
 
+import check_answer
+import pipeline.drug_names
 import pipeline.privacy
 from check_answer import count_patients
 from pipeline.query import Question, groups_after_each_condition, open_store
@@ -34,6 +36,16 @@ def one_patient(person=None, condition=None, drug=None, lab=None):
         "medications": [metformin("a", **(drug or {}))],
         "observations": [hba1c("a", **(lab or {}))],
     }
+
+
+def test_a_name_added_to_our_own_list_counts_in_both_methods(count, tmp_path, monkeypatch):
+    person = one_patient(drug={"DESCRIPTION": "Metfromin 500 MG Oral Tablet"})
+    assert count(**person) == 0
+    (tmp_path / "our_drug_names.csv").write_text("written_as,ingredients\nmetfromin,metformin\n", encoding="utf-8")
+    (tmp_path / "rxnorm_names.csv").write_text("written_as,ingredients\nmetformin,metformin\n", encoding="utf-8")
+    monkeypatch.setattr(check_answer, "RULES", tmp_path)
+    monkeypatch.setitem(pipeline.drug_names.OUR_NAMES, "metfromin", ["metformin"])
+    assert count(**person) == 1
 
 
 def test_a_patient_who_meets_every_condition_counts(count):

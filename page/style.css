@@ -89,6 +89,7 @@ button:disabled { background: var(--glass); color: var(--soft); cursor: default;
 .bars li > :last-child::first-letter { text-transform: uppercase; }
 #headline { font-size: clamp(3rem, 9vw, 6rem); margin: 6px 0 10px; }
 .checks { display: grid; gap: 4px; }
+.checks .warning { justify-self: start; margin-top: 8px; padding: 10px 16px; background: var(--card); border-left: 6px solid var(--red); }
 
 /* 4 Chat */
 main:has(#chat:not([hidden])) { padding-block: 24px 0; }

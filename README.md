@@ -34,7 +34,7 @@ Any folder with the same four files works. Extra columns are ignored.
 | `clean.duckdb` | the private store | the API |
 | `report.md` | rows read, kept and removed, and what every rule did | the data owner |
 | `removed_rows.csv` | file, row number and reason for each removed row, never the bad value | the data owner |
-| `drug_names.csv` | each full drug name and its ingredients | the data owner |
+| `drug_names.csv` | each full drug name, its ingredients, and NO if the name is in no list | the data owner |
 | `results.json` | the answer and the report, with counts of 1 to 9 hidden | the page |
 | `bad_inputs.json`, `attack.json` | results of the two demos below | the page |
 | `questions_answered.jsonl` | the questions the API has answered, never the counts | the API |
@@ -69,6 +69,8 @@ Blank STOP dates are normal: the illness or the drug continues. Rows that share 
 The unit rules are in `rules/lab_rules.csv`. A lab test without a rule keeps the unit it uses most often in that folder.
 
 **How a drug name is read.** `rules/rxnorm_names.csv` holds 20,523 ingredient and brand names from RxNorm, the official US list of medicines. We take out the strengths, look the name up, and drop the last word until it is found: "metformin hydrochloride extended release oral tablet" ends at "metformin", and "glucophage oral tablet" at the brand Glucophage, which is metformin. `rules/our_drug_names.csv` holds six names that need our own rule. A name in neither list is kept as written, never guessed.
+
+**If your folder has a name we don't know,** such as a spelling mistake or a brand sold only outside the US, the count for that drug can be too low. The run then prints `CHECK THIS` with the number of rows, and the page shows a warning beside the answer. Look for NO in `drug_names.csv`, add a line such as `glycomet,metformin` to `rules/our_drug_names.csv`, and run again. We tried it: with two such names planted, the answer fell from 66 to 57 with a warning, and after adding the two lines it was 66 again. The given data has no unknown names.
 
 We checked the result against RxNorm's own answer for each drug code. Of the 164 names in the given data, 161 match. Two are insulins, which we group on purpose. In the third, the name says captopril and the code means another drug, and we go by the name. Of 300 random US medicines, 289 match. The rest are mostly vaccines and acids with a second name. Brands sold only outside the US, such as Crocin, are not in the list.
 
