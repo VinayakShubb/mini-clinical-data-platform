@@ -68,7 +68,7 @@ Blank STOP dates are normal: the illness or the drug continues. Rows that share 
 
 The unit rules are in `rules/lab_rules.csv`. A lab test without a rule keeps the unit it uses most often in that folder.
 
-**How a drug name is read.** `rules/rxnorm_names.csv` holds 20,523 ingredient and brand names from RxNorm, the official US list of medicines. We take out the strengths, look the name up, and drop the last word until it is found. If nothing is found, we start one word later, for names such as "Tab Metformin": "metformin hydrochloride extended release oral tablet" ends at "metformin", and "glucophage oral tablet" at the brand Glucophage, which is metformin. `rules/our_drug_names.csv` holds six names that need our own rule.
+**How a drug name is read.** `rules/rxnorm_names.csv` holds 20,523 ingredient and brand names from RxNorm, the official US list of medicines. We take out the strengths, look the name up, and drop the last word until it is found. If nothing is found, we start one word later, for names such as "Tab Metformin": "metformin hydrochloride extended release oral tablet" ends at "metformin", and "glucophage oral tablet" at the brand Glucophage, which is metformin. `rules/our_drug_names.csv` holds eight names that need our own rule, such as paracetamol, which the US list calls acetaminophen.
 
 **If your folder has a name we don't know,** such as a spelling mistake or a brand sold only outside the US, we use the drug's code. `rules/rxnorm_codes.csv` holds the official name behind 28,162 codes. The name goes first, because one code in the given data belongs to another drug.
 

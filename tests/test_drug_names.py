@@ -27,6 +27,8 @@ from update_drug_names import names_to_save
         ("Tab Metformin 500 mg", ["metformin"]),
         ("Osmotic 24 HR metformin hydrochloride 500 MG Extended Release Oral Tablet", ["metformin"]),
         ("dexamethasone sodium phosphate 4 MG/ML Injectable Solution", ["dexamethasone"]),
+        ("Paracetamol 500 MG Oral Tablet", ["acetaminophen"]),
+        ("salbutamol 2 MG Oral Tablet", ["albuterol"]),
         ("Never Heard Of It 5 MG Oral Tablet", ["never heard of it"]),
     ],
 )
