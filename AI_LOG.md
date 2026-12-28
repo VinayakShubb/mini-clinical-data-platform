@@ -129,5 +129,6 @@ Numbers 2 to 5 were found by reading the code again, before the first commit. Te
 9. AI's first fix for an unknown name was only a warning. The owner said that 57 is still a wrong answer and asked for a real fix. The drug code had been in the data all along.
 10. A medication row with a blank name was kept without any warning. Found while adding the code.
 11. "Tab Metformin", as many hospitals write it, was not read as metformin, and neither was one official US name. The rule looked only at the first word.
+12. The page drew a tiny bar for a hidden step. The project owner read it as "fewer than 10", which is wrong: a hidden step is always 10 or more. It now has words in place of a bar.
 
 **Checked after this change:** a separate count from the raw files gave the same number for all 152 diagnoses, all 134 drugs, all 117 lab tests and 579 random questions.

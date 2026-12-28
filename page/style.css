@@ -85,6 +85,8 @@ button:disabled { background: var(--glass); color: var(--soft); cursor: default;
 .bars b { grid-row: span 2; font: 600 2rem/1 var(--sign); text-align: right; font-variant-numeric: tabular-nums; }
 .bar { height: 22px; width: var(--length); min-width: 6px; border-radius: 0 6px 6px 0; background: var(--ink); }
 .bars li:last-child .bar { background: var(--yellow); box-shadow: inset 0 0 0 2px var(--ink); }
+.bars li.withheld b { font-size: 1rem; }
+.bars .withheld :nth-child(2) { color: var(--soft); font-size: .92rem; line-height: 1.35; }
 .bars li > :last-child { display: block; font-size: .98rem; }
 .bars li > :last-child::first-letter { text-transform: uppercase; }
 #headline { font-size: clamp(3rem, 9vw, 6rem); margin: 6px 0 10px; }
