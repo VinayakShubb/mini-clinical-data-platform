@@ -93,7 +93,7 @@ def copy_medications(staging):
             CASE WHEN calendar_date(STOP) >= event_date THEN calendar_date(STOP) + shift END AS stop_date,
             age_on(birth_date, event_date) AS age
         FROM medications_checked JOIN new_ids ON new_ids.Id = PATIENT
-        LEFT JOIN drug_names ON drug_name = DESCRIPTION
+        JOIN drug_names ON drug_name = coalesce(DESCRIPTION, '') AND drug_names.code = medications_checked.CODE
         WHERE reason IS NULL
         ORDER BY made_up_id, start_date, ingredients
     """)

@@ -1,4 +1,6 @@
-"""Save every ingredient and brand name of RxNorm, the official US list of medicines, in rules/rxnorm_names.csv.
+"""Save the names and codes of RxNorm, the official US list of medicines, in two files in rules/.
+
+rxnorm_names.csv holds every ingredient and brand, and rxnorm_codes.csv the name behind every code of a product.
 
 The pipeline never goes online. Run this only to get new medicines. It needs internet and about 20 minutes.
 It sends RxNorm's own numbers, nothing from the patient data.
@@ -38,11 +40,21 @@ def all_of_kind(kind):
     return ask(f"allconcepts.json?tty={kind}")["minConceptGroup"]["minConcept"]
 
 
-def every_brand():
-    """Number and name of each brand. A pack has its brand in brackets, as in "{...} Pack [Yaz 28 Day]"."""
-    brands = [(brand["rxcui"], brand["name"]) for brand in all_of_kind("BN")]
-    packs = [(pack["rxcui"], re.search(r"\[([^\[\]]+)\]$", pack["name"]).group(1)) for pack in all_of_kind("BPCK")]
-    return brands + packs
+def packs():
+    """Code and brand of each pack. The brand is in brackets, as in "{...} Pack [Yaz 28 Day]"."""
+    return [(pack["rxcui"], re.search(r"\[([^\[\]]+)\]$", pack["name"]).group(1)) for pack in all_of_kind("BPCK")]
+
+
+def save(file_name, headings, rows):
+    with open(RULES / file_name, "w", encoding="utf-8", newline="") as file:
+        csv.writer(file).writerows([headings, *rows])
+    print(f"Saved {len(rows)} rows in {file_name}.")
+
+
+def save_codes():
+    """Every product with a strength, with and without a brand, and every pack."""
+    products = [(product["rxcui"], product["name"]) for kind in ("SCD", "SBD") for product in all_of_kind(kind)]
+    save("rxnorm_codes.csv", ("code", "name"), sorted(products + packs()))
 
 
 def ingredients_of_brand(number):
@@ -77,16 +89,14 @@ def names_to_save(ingredients, brands):
     return sorted(names.items())
 
 
-def main():
+def save_names():
     ingredients = [ingredient["name"] for ingredient in all_of_kind("IN")]
-    brands = every_brand()
+    brands = [(brand["rxcui"], brand["name"]) for brand in all_of_kind("BN")] + packs()
     with ThreadPoolExecutor(AT_ONCE) as pool:
         inside = list(pool.map(ingredients_of_brand, [number for number, _ in brands]))
-    names = names_to_save(ingredients, zip([brand for _, brand in brands], inside))
-    with open(RULES / "rxnorm_names.csv", "w", encoding="utf-8", newline="") as file:
-        csv.writer(file).writerows([("written_as", "ingredients"), *names])
-    print(f"Saved {len(names)} names, from {len(ingredients)} ingredients and {len(brands)} brands.")
+    save("rxnorm_names.csv", ("written_as", "ingredients"), names_to_save(ingredients, zip([brand for _, brand in brands], inside)))
 
 
 if __name__ == "__main__":
-    main()
+    save_codes()
+    save_names()

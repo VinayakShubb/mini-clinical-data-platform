@@ -17,7 +17,8 @@ TEST_DATES = ["2010-03-10T23:59:59Z", "2010-03-11T00:00:00Z", "2009-01-01", "201
 VALUES = ["5.7", "5.70", "5.71", "5.699", "38", "39", "48", "2", "1.9", "25", "25.1", "", "high", "nan", "1e1", "-6"]
 UNITS = ["mmol/mol", "", "mg"]
 DRUGS = ["metFORMIN 500 MG / sitagliptin 50 MG Oral Tablet", "Glucophage 500 MG Oral Tablet",
-         "Aspirin 81 MG Oral Tablet", ""]
+         "Aspirin 81 MG Oral Tablet", "", "Metfromin 500 MG", "Tab Metformin 500 mg", "aspirin 5 MG / Glycomet 5 MG"]
+DRUG_CODES = ["no such code", "", "198211"]
 
 
 def random_rows(seed):
@@ -36,7 +37,8 @@ def random_rows(seed):
                                            CODE=spoil("44054006", ["1", ""])))
         for _ in range(2):
             rows["medications"].append(metformin(spoil(name, others), START=spoil("2010-03-10T08:00:00Z", STARTS),
-                                                 DESCRIPTION=spoil("Metformin 500 MG Oral Tablet", DRUGS)))
+                                                 DESCRIPTION=spoil("Metformin 500 MG Oral Tablet", DRUGS),
+                                                 CODE=spoil("860975", DRUG_CODES)))
         for _ in range(3):
             rows["observations"].append(hba1c(
                 spoil(name, others), DATE=spoil("2010-03-12T08:00:00Z", TEST_DATES), VALUE=spoil("6.4", VALUES),

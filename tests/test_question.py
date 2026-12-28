@@ -38,11 +38,27 @@ def one_patient(person=None, condition=None, drug=None, lab=None):
     }
 
 
+@pytest.mark.parametrize(
+    "drug_name, code, counted",
+    [
+        ("Metfromin 500 MG Oral Tablet", "860975", 1),
+        ("", "860975", 1),
+        ("Sitagliptin 50 MG / Metfromin 500 MG Oral Tablet", "860975", 1),
+        ("Metfromin 500 MG Oral Tablet", "no such code", 0),
+        ("Aspirin 81 MG Oral Tablet", "860975", 0),
+        ("Tab Metformin 500 mg", "no such code", 1),
+    ],
+)
+def test_a_name_we_cannot_read_goes_by_its_code(count, drug_name, code, counted):
+    assert count(**one_patient(drug={"DESCRIPTION": drug_name, "CODE": code})) == counted
+
+
 def test_a_name_added_to_our_own_list_counts_in_both_methods(count, tmp_path, monkeypatch):
-    person = one_patient(drug={"DESCRIPTION": "Metfromin 500 MG Oral Tablet"})
+    person = one_patient(drug={"DESCRIPTION": "Metfromin 500 MG Oral Tablet", "CODE": "no such code"})
     assert count(**person) == 0
     (tmp_path / "our_drug_names.csv").write_text("written_as,ingredients\nmetfromin,metformin\n", encoding="utf-8")
     (tmp_path / "rxnorm_names.csv").write_text("written_as,ingredients\nmetformin,metformin\n", encoding="utf-8")
+    (tmp_path / "rxnorm_codes.csv").write_text("code,name\n", encoding="utf-8")
     monkeypatch.setattr(check_answer, "RULES", tmp_path)
     monkeypatch.setitem(pipeline.drug_names.OUR_NAMES, "metfromin", ["metformin"])
     assert count(**person) == 1

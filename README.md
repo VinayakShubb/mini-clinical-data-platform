@@ -34,7 +34,7 @@ Any folder with the same four files works. Extra columns are ignored.
 | `clean.duckdb` | the private store | the API |
 | `report.md` | rows read, kept and removed, and what every rule did | the data owner |
 | `removed_rows.csv` | file, row number and reason for each removed row, never the bad value | the data owner |
-| `drug_names.csv` | each full drug name, its ingredients, and NO if the name is in no list | the data owner |
+| `drug_names.csv` | each full drug name and code, its ingredients, and whether the name or the code gave them | the data owner |
 | `results.json` | the answer and the report, with counts of 1 to 9 hidden | the page |
 | `bad_inputs.json`, `attack.json` | results of the two demos below | the page |
 | `questions_answered.jsonl` | the questions the API has answered, never the counts | the API |
@@ -68,11 +68,15 @@ Blank STOP dates are normal: the illness or the drug continues. Rows that share 
 
 The unit rules are in `rules/lab_rules.csv`. A lab test without a rule keeps the unit it uses most often in that folder.
 
-**How a drug name is read.** `rules/rxnorm_names.csv` holds 20,523 ingredient and brand names from RxNorm, the official US list of medicines. We take out the strengths, look the name up, and drop the last word until it is found: "metformin hydrochloride extended release oral tablet" ends at "metformin", and "glucophage oral tablet" at the brand Glucophage, which is metformin. `rules/our_drug_names.csv` holds six names that need our own rule. A name in neither list is kept as written, never guessed.
+**How a drug name is read.** `rules/rxnorm_names.csv` holds 20,523 ingredient and brand names from RxNorm, the official US list of medicines. We take out the strengths, look the name up, and drop the last word until it is found. If nothing is found, we start one word later, for names such as "Tab Metformin": "metformin hydrochloride extended release oral tablet" ends at "metformin", and "glucophage oral tablet" at the brand Glucophage, which is metformin. `rules/our_drug_names.csv` holds six names that need our own rule.
 
-**If your folder has a name we don't know,** such as a spelling mistake or a brand sold only outside the US, the count for that drug can be too low. The run then prints `CHECK THIS` with the number of rows, and the page shows a warning beside the answer. Look for NO in `drug_names.csv`, add a line such as `glycomet,metformin` to `rules/our_drug_names.csv`, and run again. We tried it: with two such names planted, the answer fell from 66 to 57 with a warning, and after adding the two lines it was 66 again. The given data has no unknown names.
+**If your folder has a name we don't know,** such as a spelling mistake or a brand sold only outside the US, we use the drug's code. `rules/rxnorm_codes.csv` holds the official name behind 28,162 codes. The name goes first, because one code in the given data belongs to another drug.
 
-We checked the result against RxNorm's own answer for each drug code. Of the 164 names in the given data, 161 match. Two are insulins, which we group on purpose. In the third, the name says captopril and the code means another drug, and we go by the name. Of 300 random US medicines, 289 match. The rest are mostly vaccines and acids with a second name. Brands sold only outside the US, such as Crocin, are not in the list.
+If the code is unknown too, we keep the name as written and don't guess. A count can then be too low, so the run prints `CHECK THIS` with the number of rows, and the page shows a warning beside the answer. Look for NOT FOUND in `drug_names.csv`, add a line such as `glycomet,metformin` to `rules/our_drug_names.csv`, and run again.
+
+We tried both on copies of the given data. With a spelling mistake in 123,766 of the 371,210 medication rows the answer stayed 66. With the name and the code broken for 43 metformin patients it was 56, with the warning. The given data itself has no unknown names.
+
+We checked the result against RxNorm's own answer for each drug code. Of the 164 names in the given data, 161 match. Two are insulins, which we group on purpose. In the third, the name says captopril and the code means another drug, and we go by the name. Of 300 random US medicines, 290 match. The rest are mostly vaccines and acids with a second name. Brands sold only outside the US, such as Crocin, are not in the list.
 
 The given data breaks few rules, so it can't show that they work. `demo_bad_inputs.py` and the tests do that.
 
@@ -86,7 +90,7 @@ The given data breaks few rules, so it can't show that they work. `demo_bad_inpu
 | `attack.py` | attacks our own counts 1,200 times and compares three defences, about 30 seconds |
 | `ask.py questions\metformin_hba1c.json` | asks one question from a file |
 | `api.py` | starts the API and the page at http://127.0.0.1:8000 |
-| `update_drug_names.py` | gets the newest RxNorm names. Needs internet and about 15 minutes. Nothing else here goes online |
+| `update_drug_names.py` | gets the newest RxNorm names and codes. Needs internet and about 15 minutes. Nothing else here goes online |
 | `-m pytest` | runs the tests |
 | `-m pytest --data "..."` | also searches the real output for names, IDs, addresses and birth dates |
 | `tests\break_rules.py` | breaks each rule on purpose and checks that a test notices |

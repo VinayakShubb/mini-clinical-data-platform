@@ -63,16 +63,16 @@ def test_a_bad_folder_is_explained_and_the_earlier_results_stay(choose, tmp_path
     assert count_of(choose) == 30
 
 
-@pytest.mark.parametrize("drug_name, warned", [("Metfromin 500 MG Oral Tablet", True), ("Glucophage 500 MG Oral Tablet", False)])
-def test_a_drug_name_in_no_list_gives_a_warning(choose, data_folder, tmp_path, drug_name, warned):
+@pytest.mark.parametrize("code, warned", [("no such code", True), ("860975", False)])
+def test_a_drug_in_no_list_gives_a_warning(choose, data_folder, tmp_path, code, warned):
     folder = data_folder(patients=[patient(name) for name in names(0, 30)],
-                         medications=[metformin(name, DESCRIPTION=drug_name) for name in names(0, 30)])
+                         medications=[metformin(name, DESCRIPTION="Metfromin 500 MG", CODE=code) for name in names(0, 30)])
     assert choose([], folder=folder)["ready"]
     assert choose.client.get("/results").json()["has_unknown_drugs"] == warned
     run = subprocess.run([sys.executable, "run.py", "--data", str(folder), "--output", str(tmp_path / "by hand")],
                          cwd=Path(__file__).parent.parent, capture_output=True, text=True, encoding="utf-8")
     assert ("CHECK THIS: 30 medication rows" in run.stdout) == warned
-    assert ("NO" in (tmp_path / "by hand" / "drug_names.csv").read_text(encoding="utf-8")) == warned
+    assert ("NOT FOUND" in (tmp_path / "by hand" / "drug_names.csv").read_text(encoding="utf-8")) == warned
 
 
 def test_closing_the_window_changes_nothing(choose, monkeypatch):

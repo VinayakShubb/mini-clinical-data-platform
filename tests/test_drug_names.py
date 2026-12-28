@@ -1,6 +1,6 @@
 import pytest
 
-from pipeline.drug_names import OFFICIAL_NAMES, are_official, ingredients_of
+from pipeline.drug_names import NAME_OF_CODE, OFFICIAL_NAMES, are_official, find_ingredients, ingredients_of
 from update_drug_names import names_to_save
 
 
@@ -24,6 +24,9 @@ from update_drug_names import names_to_save
         ("sodium hyaluronate 10 MG/ML Prefilled Syringe", ["hyaluronate"]),
         ("menthol 5 MG Medicated Lozenge", ["menthol"]),
         ("1.7 ML denosumab-bbdz 70 MG/ML Injection", ["denosumab"]),
+        ("Tab Metformin 500 mg", ["metformin"]),
+        ("Osmotic 24 HR metformin hydrochloride 500 MG Extended Release Oral Tablet", ["metformin"]),
+        ("dexamethasone sodium phosphate 4 MG/ML Injectable Solution", ["dexamethasone"]),
         ("Never Heard Of It 5 MG Oral Tablet", ["never heard of it"]),
     ],
 )
@@ -56,6 +59,25 @@ def test_a_name_with_only_strength_and_form_has_no_ingredient():
 )
 def test_a_name_that_is_in_no_list_is_noticed(drug_name, official):
     assert are_official(ingredients_of(drug_name)) == official
+
+
+@pytest.mark.parametrize(
+    "drug_name, code, ingredients, found_by",
+    [
+        ("Metfromin 500 MG Oral Tablet", "860975", ["metformin"], "code"),
+        ("Yazz 28 Day Pack", "748856", ["drospirenone", "ethinyl estradiol"], "code"),
+        ("", "860975", ["metformin"], "code"),
+        ("Aspirin 81 MG Oral Tablet", "860975", ["aspirin"], "name"),
+        ("Metfromin 500 MG Oral Tablet", "no such code", ["metfromin"], "NOT FOUND"),
+        ("", "no such code", [], "NOT FOUND"),
+    ],
+)
+def test_the_code_is_used_only_when_the_name_is_unknown(drug_name, code, ingredients, found_by):
+    assert find_ingredients(drug_name, code) == (ingredients, found_by)
+
+
+def test_the_list_of_codes_is_the_official_one():
+    assert len(NAME_OF_CODE) > 25_000
 
 
 def test_names_to_save():

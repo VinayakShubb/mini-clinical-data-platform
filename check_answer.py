@@ -1,7 +1,7 @@
 """Answer the research question a second time with plain Python, to check the pipeline.
 
 It shares no code with the pipeline, doesn't use DuckDB, and reads each file line by line.
-Both read the same two lists of medicine names.
+Both read the same lists of medicine names and codes.
 
 Usage: python check_answer.py --data "path\\to\\folder"
 """
@@ -42,11 +42,30 @@ def age_on(birth_date, day):
     return day.year - birth_date.year - birthday_still_to_come
 
 
-def pattern_for_metformin():
-    """The word itself, and every brand with metformin in it, such as Glucophage."""
-    names = [row["written_as"] for file in ("rxnorm_names.csv", "our_drug_names.csv") for row in read_rows(RULES / file)
-             if "metformin" in row["ingredients"].split("; ")]
-    return re.compile(r"\b(" + "|".join(re.escape(name) for name in names) + r")\b")
+def metformin_finder():
+    """A function that says whether a medication row is metformin."""
+    names = {row["written_as"]: row["ingredients"].split("; ")
+             for file in ("rxnorm_names.csv", "our_drug_names.csv") for row in read_rows(RULES / file)}
+    # The word itself, and every brand with metformin in it, such as Glucophage.
+    written = re.compile(r"\b(" + "|".join(re.escape(name) for name in names if "metformin" in names[name]) + r")\b")
+    codes = {row["code"] for row in read_rows(RULES / "rxnorm_codes.csv") if written.search(row["name"].lower())}
+
+    def is_metformin(row):
+        name = row["DESCRIPTION"].lower()
+        # The code counts only for a name we can't read, such as a spelling mistake.
+        return bool(written.search(name)) or (row["CODE"] in codes and not every_part_is_known(name, names))
+
+    return is_metformin
+
+
+def every_part_is_known(drug_name, names):
+    """A tablet with two medicines is written as "one 5 MG / other 10 MG"."""
+    for part in drug_name.split(" / "):
+        words = re.findall(r"[^\s,\[\]]+", part)
+        runs = {" ".join(words[first:last]) for first in range(len(words)) for last in range(first + 1, len(words) + 1)}
+        if runs.isdisjoint(names):
+            return False
+    return True
 
 
 def read_birth_dates(data_folder):
@@ -91,10 +110,10 @@ def count_patients(data_folder):
         if row["CODE"] == DIABETES and valid_date(row, "START", birth_dates):
             diabetes_patients.add(row["PATIENT"])
 
-    metformin = pattern_for_metformin()
+    is_metformin = metformin_finder()
     first_metformin = {}
     for row in read_rows(data_folder / "medications.csv"):
-        if metformin.search(row["DESCRIPTION"].lower()):
+        if is_metformin(row):
             start = valid_date(row, "START", birth_dates)
             if start and start < first_metformin.get(row["PATIENT"], date.max):
                 first_metformin[row["PATIENT"]] = start

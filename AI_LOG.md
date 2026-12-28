@@ -126,3 +126,8 @@ Numbers 2 to 5 were found by reading the code again, before the first commit. Te
 6. An unknown drug name lowered the answer without any warning. AI had written this down as a limit and left it there. The project owner asked what happens when the judges use other data, and the test for that question showed it: 57 instead of 66.
 7. The first version of the warning told people to add the name to our own list, but `check_answer.py` didn't read that list. Following the advice would have made the two methods disagree. Found by following it.
 8. The new warning crashed on a report without that rule. An older privacy test found it.
+9. AI's first fix for an unknown name was only a warning. The owner said that 57 is still a wrong answer and asked for a real fix. The drug code had been in the data all along.
+10. A medication row with a blank name was kept without any warning. Found while adding the code.
+11. "Tab Metformin", as many hospitals write it, was not read as metformin, and neither was one official US name. The rule looked only at the first word.
+
+**Checked after this change:** a separate count from the raw files gave the same number for all 152 diagnoses, all 134 drugs, all 117 lab tests and 579 random questions.

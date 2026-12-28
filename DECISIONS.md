@@ -110,8 +110,10 @@ These win over PROJECT.md where they differ.
 
 ## Medicine names and the new page
 
-**42. Drug names are looked up in RxNorm, the official US list, saved as a file.** Our own list of 20 names was written by AI, and our word rules read only 77% of 17,669 official names into official ingredients. Now it is 96%, and a judge can check the source. Turned down: asking RxNorm during a run (needs internet), letting AI guess (a wrong guess gives a wrong count), and taking ingredients from RxNorm's product names in one request (wrong for about 1 brand in 60).
+**42. Drug names are looked up in RxNorm, the official US list, saved as a file.** Our own list of 20 names was written by AI, and our word rules read only 77% of 17,669 official names into official ingredients. Now it is 97%, and a judge can check the source. Turned down: asking RxNorm during a run (needs internet), letting AI guess (a wrong guess gives a wrong count), and taking ingredients from RxNorm's product names in one request (wrong for about 1 brand in 60).
 
 **43. The page has one screen per step: data, pipeline, answer, chat, proof.** The project owner found the ECG drawing confusing and asked for this order. The pipeline screen shows the real steps, which `run.py` prints, and never exact counts. Turned down: a framework such as React, because the judges would have to install Node.js, and sending the files to the server, because that makes a second copy of raw patient data.
 
 **44. An unknown drug name gives a warning, and the pipeline doesn't guess.** Two unknown names planted on 47 metformin patients lowered the answer from 66 to 57 and nothing said so. Both methods read the same lists, so they agreed on 57. Now the run and the page say it, and one line in `rules/our_drug_names.csv` fixes it. Turned down: taking the closest spelling, because many drug names differ by one or two letters.
+
+**45. The drug's name goes first, then its code, then a warning.** The project owner asked how to fix a wrong 57 instead of only warning about it. Every medication row has an RxNorm code, so a misspelled name doesn't have to be guessed. With 123,766 names misspelled the answer stayed 66. Turned down: using the code first, because code 833036 in the given data means another drug than the name on its 175 rows.

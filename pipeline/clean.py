@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from pipeline.drug_names import are_official, ingredients_of
+from pipeline.drug_names import find_ingredients
 
 LAB_RULES = Path(__file__).parent.parent / "rules" / "lab_rules.csv"
 
@@ -124,13 +124,12 @@ def check_results(staging):
 
 
 def simplify_drug_names(staging):
-    staging.execute("CREATE TABLE drug_names (drug_name VARCHAR, ingredients VARCHAR[], is_official BOOLEAN)")
+    staging.execute("CREATE TABLE drug_names (drug_name VARCHAR, code VARCHAR, ingredients VARCHAR[], found_by VARCHAR)")
     names = staging.execute(
-        "SELECT DISTINCT DESCRIPTION FROM medications WHERE DESCRIPTION IS NOT NULL ORDER BY 1"
+        "SELECT DISTINCT coalesce(DESCRIPTION, ''), CODE FROM medications WHERE CODE IS NOT NULL ORDER BY ALL"
     ).fetchall()
-    for (drug_name,) in names:
-        ingredients = ingredients_of(drug_name)
-        staging.execute("INSERT INTO drug_names VALUES (?, ?, ?)", [drug_name, ingredients, are_official(ingredients)])
+    for drug_name, code in names:
+        staging.execute("INSERT INTO drug_names VALUES (?, ?, ?, ?)", [drug_name, code, *find_ingredients(drug_name, code)])
 
 
 def list_removed_rows(staging):
